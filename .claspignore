@@ -1,0 +1,7 @@
+node_modules/**
+scripts/**
+tests/**
+PasswordKdfEntry.js
+package.json
+package-lock.json
+.gitignore

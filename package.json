@@ -1,0 +1,12 @@
+{
+  "name": "injury-management-gas",
+  "private": true,
+  "scripts": {
+    "build:kdf": "node scripts/build-kdf.mjs",
+    "test": "npm run build:kdf && node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@noble/hashes": "1.8.0",
+    "esbuild": "^0.25.0"
+  }
+}

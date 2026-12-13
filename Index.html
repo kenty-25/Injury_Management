@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <base target="_top">
+    <?!= include_('Styles'); ?>
+  </head>
+  <body>
+    <? var bootstrapSetupAvailable = isBootstrapSetupAvailable_(); ?>
+    <main class="shell">
+      <header class="brand">
+        <div class="brand-mark" aria-hidden="true">IM</div>
+        <div>
+          <p class="eyebrow">TEAM HEALTH / 2026</p>
+          <h1>選手コンディション管理</h1>
+        </div>
+      </header>
+      <section id="login-panel" class="auth-card" aria-labelledby="login-title">
+        <p class="eyebrow">SECURE SIGN IN</p>
+        <h2 id="login-title">ログイン</h2>
+        <form id="login-form">
+          <label for="login-id">ログインID</label>
+          <input id="login-id" name="userId" autocomplete="username" maxlength="64" required>
+          <label for="login-password">パスワード</label>
+          <input id="login-password" name="password" type="password"
+            autocomplete="current-password" maxlength="128" required>
+          <button type="submit">ログイン</button>
+        </form>
+        <button id="show-bootstrap" class="text-button" type="button"
+          <? if (!bootstrapSetupAvailable) { ?>hidden<? } ?>>初回管理者設定</button>
+        <button id="show-forgot" class="text-button" type="button">パスワードを忘れた場合</button>
+      </section>
+      <section id="bootstrap-panel" class="auth-card" aria-labelledby="bootstrap-title" hidden>
+        <p class="eyebrow">ONE-TIME SETUP</p>
+        <h2 id="bootstrap-title">初回管理者を作成</h2>
+        <p class="helper">Apps Scriptエディタで発行した初期設定用トークンをお持ちの場合のみ操作してください。</p>
+        <form id="bootstrap-form">
+          <label for="bootstrap-token">初期設定用トークン</label>
+          <input id="bootstrap-token" name="bootstrapToken" autocomplete="off" required>
+          <label for="bootstrap-id">管理者ログインID</label>
+          <input id="bootstrap-id" name="userId" autocomplete="username"
+            minlength="3" maxlength="64" pattern="[A-Za-z0-9._\x2d]+" required>
+          <label for="bootstrap-name">表示名</label>
+          <input id="bootstrap-name" name="displayName" autocomplete="name" maxlength="80" required>
+          <label for="bootstrap-password">パスワード（9文字以上）</label>
+          <input id="bootstrap-password" name="password" type="password"
+            autocomplete="new-password" minlength="9" maxlength="128" required>
+          <button type="submit">管理者を作成</button>
+        </form>
+        <button id="hide-bootstrap" class="text-button" type="button">ログインに戻る</button>
+      </section>
+      <section id="forgot-panel" class="auth-card" aria-labelledby="forgot-title" hidden>
+        <p class="eyebrow">ACCOUNT RECOVERY</p>
+        <h2 id="forgot-title">パスワードを忘れた場合</h2>
+        <p class="helper">選手・スタッフは、本人確認のうえトレーナーに一時パスワードの発行を依頼してください。管理者がログインできない場合は、Apps Scriptプロジェクト所有者に復旧トークンの発行を依頼してください。</p>
+        <form id="owner-recovery-form">
+          <label for="owner-recovery-id">復旧する管理者ログインID</label>
+          <input id="owner-recovery-id" name="userId" autocomplete="username"
+            minlength="3" maxlength="64" pattern="[A-Za-z0-9._\x2d]+" required>
+          <label for="owner-recovery-token">管理者復旧トークン</label>
+          <input id="owner-recovery-token" name="recoveryToken" autocomplete="off" required>
+          <button type="submit">管理者アカウントを復旧</button>
+        </form>
+        <div id="owner-recovery-result" class="secret-output" aria-live="polite" hidden></div>
+        <button id="hide-forgot" class="text-button" type="button">ログインに戻る</button>
+      </section>
+      <section id="password-change-panel" class="auth-card" aria-labelledby="password-change-title" hidden>
+        <p class="eyebrow">PASSWORD UPDATE</p>
+        <h2 id="password-change-title">パスワードを変更</h2>
+        <p id="password-change-help" class="helper">一時パスワードでログインしたため、新しいパスワードを設定してください。</p>
+        <form id="password-change-form">
+          <label for="current-password">現在のパスワード（一時パスワード）</label>
+          <input id="current-password" name="currentPassword" type="password"
+            autocomplete="current-password" maxlength="128" required>
+          <label for="new-password">新しいパスワード（9文字以上）</label>
+          <input id="new-password" name="newPassword" type="password"
+            autocomplete="new-password" minlength="9" maxlength="128" required>
+          <label for="confirm-password">新しいパスワード（確認）</label>
+          <input id="confirm-password" name="confirmPassword" type="password"
+            autocomplete="new-password" minlength="9" maxlength="128" required>
+          <button type="submit">変更して続行</button>
+        </form>
+        <button id="password-change-logout" class="text-button" type="button">ログアウト</button>
+        <button id="cancel-password-change" class="text-button" type="button" hidden>変更をやめる</button>
+      </section>
+      <section id="injury-editor-panel" class="auth-card" aria-labelledby="injury-editor-title" hidden>
+        <p class="eyebrow">INJURY RECORD</p>
+        <h2 id="injury-editor-title">怪我を登録</h2>
+        <form id="injury-form">
+          <input name="injuryId" type="hidden">
+          <input name="expectedUpdatedAt" type="hidden">
+          <details open>
+            <summary>基本情報・発生状況</summary>
+            <label for="injury-date">発生日</label>
+            <input id="injury-date" name="injuryDate" type="date" required>
+            <div id="historical-injury-row" class="checkbox-row" hidden>
+              <input id="affected-in-2026" name="affectedIn2026" type="checkbox">
+              <label for="affected-in-2026">2026年中にプレーへ影響した過去の怪我です</label>
+            </div>
+            <label for="injury-name">怪我の名称</label>
+            <input id="injury-name" name="injuryName" list="injury-name-options" maxlength="100" required>
+            <datalist id="injury-name-options">
+              <option value="肉離れ"></option><option value="捻挫"></option>
+              <option value="打撲"></option><option value="骨折"></option>
+              <option value="腱炎"></option><option value="筋肉痛"></option>
+              <option value="腰痛"></option><option value="違和感"></option>
+            </datalist>
+            <label for="body-part">部位</label>
+            <select id="body-part" name="bodyPart" required>
+              <option value="">選択してください</option>
+              <option>頭・首</option><option>肩</option><option>腕・肘・手</option>
+              <option>胸・腹部</option><option>腰・背中</option><option>股関節</option>
+              <option>太もも</option><option>膝</option><option>ふくらはぎ</option>
+              <option>足首</option><option>足・足指</option><option>その他</option>
+            </select>
+            <label for="symptoms">症状・詳細</label>
+            <textarea id="symptoms" name="symptoms" maxlength="2000" required></textarea>
+            <label for="occurrence">発生状況</label>
+            <textarea id="occurrence" name="occurrence" maxlength="2000" required></textarea>
+            <label for="impact">プレーに支障が出た内容</label>
+            <textarea id="impact" name="impact" maxlength="2000" required></textarea>
+            <label for="play-status">プレー継続状況</label>
+            <select id="play-status" name="playStatus" required>
+              <option value="">選択してください</option>
+              <option>怪我をした後もプレーを続けた</option>
+              <option>一部制限してプレーを続けた</option>
+              <option>途中でプレーを中止した</option>
+              <option>休養した</option>
+            </select>
+          </details>
+          <details>
+            <summary>休養・練習・試合復帰</summary>
+            <label for="rest-start-date">休養開始日</label>
+            <input id="rest-start-date" name="restStartDate" type="date">
+            <label for="rest-end-date">休養終了日</label>
+            <input id="rest-end-date" name="restEndDate" type="date">
+            <label for="practice-return-date">練習再開日</label>
+            <input id="practice-return-date" name="practiceReturnDate" type="date">
+            <label for="match-return-date">試合復帰日</label>
+            <input id="match-return-date" name="matchReturnDate" type="date">
+            <label for="normal-return-date">通常プレー復帰日</label>
+            <input id="normal-return-date" name="normalReturnDate" type="date">
+            <label for="recovery-date">完治・改善した日</label>
+            <input id="recovery-date" name="recoveryDate" type="date">
+            <label for="recovery-status">回復状態・未復帰の場合の状況</label>
+            <textarea id="recovery-status" name="recoveryStatus" maxlength="200"></textarea>
+          </details>
+          <details>
+            <summary>病院・医療機関</summary>
+            <label for="hospital-visited">受診しましたか</label>
+            <select id="hospital-visited" name="hospitalVisited" required>
+              <option>いいえ</option><option>はい</option>
+            </select>
+            <label for="hospital-name">病院・医療機関名（任意）</label>
+            <input id="hospital-name" name="hospitalName" maxlength="200">
+            <label for="visit-date">受診日（任意）</label>
+            <input id="visit-date" name="visitDate" type="date">
+            <label for="department">診療科</label>
+            <input id="department" name="department" maxlength="100">
+            <label for="diagnosis">医師の診断内容</label>
+            <textarea id="diagnosis" name="diagnosis" maxlength="2000"></textarea>
+            <label for="examination">検査内容</label>
+            <textarea id="examination" name="examination" maxlength="2000"></textarea>
+            <label for="treatment">治療・処置内容</label>
+            <textarea id="treatment" name="treatment" maxlength="2000"></textarea>
+            <label for="medication">薬の処方内容（任意）</label>
+            <textarea id="medication" name="medication" maxlength="1000"></textarea>
+            <label for="follow-up">通院・再診状況</label>
+            <textarea id="follow-up" name="followUp" maxlength="500"></textarea>
+            <label for="next-visit-date">次回受診予定日（任意）</label>
+            <input id="next-visit-date" name="nextVisitDate" type="date">
+          </details>
+          <details>
+            <summary>現在の状態</summary>
+            <label for="current-status">現在の状態</label>
+            <select id="current-status" name="currentStatus" required>
+              <option value="">選択してください</option>
+              <option>完治</option><option>ほぼ回復</option><option>改善傾向</option>
+              <option>違和感が残っている</option><option>痛みが残っている</option>
+              <option>治療中</option><option>リハビリ中</option><option>再発した</option>
+              <option>その他</option>
+            </select>
+            <label for="pain-level">現在の痛み（0～10・任意）</label>
+            <input id="pain-level" name="painLevel" type="number" min="0" max="10" step="1">
+            <label for="current-impact">現在のプレーへの影響</label>
+            <textarea id="current-impact" name="currentImpact" maxlength="2000"></textarea>
+            <label for="current-ability">現在できる運動・プレー</label>
+            <textarea id="current-ability" name="currentAbility" maxlength="2000"></textarea>
+            <label for="restricted-movement">現在制限している動作</label>
+            <textarea id="restricted-movement" name="restrictedMovement" maxlength="2000"></textarea>
+            <label for="player-comment">選手本人のコメント</label>
+            <textarea id="player-comment" name="playerComment" maxlength="2000"></textarea>
+          </details>
+          <div class="form-actions">
+            <button type="submit">保存する</button>
+            <button id="cancel-injury-edit" class="secondary-button" type="button">キャンセル</button>
+          </div>
+        </form>
+      </section>
+      <section id="injury-detail-panel" class="auth-card" aria-labelledby="injury-detail-title" hidden>
+        <p class="eyebrow">INJURY HISTORY</p>
+        <h2 id="injury-detail-title"></h2>
+        <dl id="injury-detail-fields" class="injury-detail"></dl>
+        <section id="trainer-action-section" class="trainer-tools" hidden aria-labelledby="trainer-action-title">
+          <h3 id="trainer-action-title">トレーナー対応履歴</h3>
+          <div id="trainer-action-list" class="injury-list" aria-live="polite"></div>
+          <button id="new-trainer-action" type="button">新規対応を記録</button>
+          <form id="trainer-action-form" hidden>
+            <input name="actionId" type="hidden">
+            <input name="expectedUpdatedAt" type="hidden">
+            <h4 id="trainer-action-form-title">対応記録を追加</h4>
+            <label for="trainer-action-name">対応したトレーナー名</label>
+            <input id="trainer-action-name" name="trainerName" maxlength="80" required>
+            <label for="trainer-action-date">対応日</label>
+            <input id="trainer-action-date" name="actionDate" type="date" required>
+            <label for="trainer-action-first-aid">応急処置・対応内容</label>
+            <textarea id="trainer-action-first-aid" name="firstAid" maxlength="1000"></textarea>
+            <div class="trainer-action-checks" aria-label="対応項目">
+              <div class="checkbox-row">
+                <input id="trainer-action-icing" name="icing" type="checkbox">
+                <label for="trainer-action-icing">アイシング</label>
+              </div>
+              <div class="checkbox-row">
+                <input id="trainer-action-taping" name="taping" type="checkbox">
+                <label for="trainer-action-taping">テーピング</label>
+              </div>
+              <div class="checkbox-row">
+                <input id="trainer-action-stretching" name="stretching" type="checkbox">
+                <label for="trainer-action-stretching">ストレッチ</label>
+              </div>
+              <div class="checkbox-row">
+                <input id="trainer-action-massage" name="massage" type="checkbox">
+                <label for="trainer-action-massage">マッサージ</label>
+              </div>
+              <div class="checkbox-row">
+                <input id="trainer-action-rehabilitation" name="rehabilitation" type="checkbox">
+                <label for="trainer-action-rehabilitation">リハビリ</label>
+              </div>
+              <div class="checkbox-row">
+                <input id="trainer-action-restriction" name="trainingRestriction" type="checkbox">
+                <label for="trainer-action-restriction">トレーニング制限</label>
+              </div>
+              <div class="checkbox-row">
+                <input id="trainer-action-menu-change" name="menuChange" type="checkbox">
+                <label for="trainer-action-menu-change">練習メニュー変更</label>
+              </div>
+            </div>
+            <label for="trainer-action-other">その他の対応内容</label>
+            <textarea id="trainer-action-other" name="otherAction" maxlength="2000"></textarea>
+            <label for="trainer-action-comment">トレーナーコメント</label>
+            <textarea id="trainer-action-comment" name="comment" maxlength="2000"></textarea>
+            <div class="form-actions">
+              <button type="submit">対応記録を保存</button>
+              <button id="cancel-trainer-action" class="secondary-button" type="button">キャンセル</button>
+            </div>
+          </form>
+        </section>
+        <div class="form-actions">
+          <button id="edit-injury" type="button">編集する</button>
+          <button id="back-to-injuries" class="secondary-button" type="button">一覧へ戻る</button>
+        </div>
+      </section>
+      <section id="app-panel" class="auth-card" aria-labelledby="welcome-title" hidden>
+        <p class="eyebrow">AUTHENTICATED</p>
+        <h2 id="welcome-title"></h2>
+        <p id="account-summary" class="helper"></p>
+        <section id="player-tools" class="player-tools" hidden aria-labelledby="injury-list-title">
+          <h3 id="injury-list-title">2026年の怪我記録</h3>
+          <div class="injury-stats">
+            <div><span>登録件数</span><strong id="injury-total">0</strong></div>
+            <div><span>治療・リハビリ中</span><strong id="injury-active">0</strong></div>
+          </div>
+          <button id="new-injury" type="button">怪我を新規登録</button>
+          <div id="injury-list" class="injury-list" aria-live="polite"></div>
+        </section>
+        <button id="show-password-change" class="text-button" type="button">自分のパスワードを変更</button>
+        <section id="trainer-records" class="trainer-tools" hidden aria-labelledby="trainer-records-title">
+          <h3 id="trainer-records-title">選手の怪我・対応履歴</h3>
+          <p class="helper">怪我を選択すると詳細と対応履歴を確認できます。</p>
+          <div id="trainer-injury-list" class="injury-list" aria-live="polite"></div>
+        </section>
+        <section id="trainer-tools" class="trainer-tools" hidden aria-labelledby="reset-title">
+          <h3 id="reset-title">アカウント復旧</h3>
+          <p class="helper">選手アカウントの復旧は専用画面から行います。</p>
+          <button id="open-account-recovery" type="button">アカウント復旧を開く</button>
+        </section>
+        <button id="logout-button" class="secondary-button" type="button">ログアウト</button>
+      </section>
+      <section id="account-recovery-panel" class="auth-card" aria-labelledby="account-recovery-title" hidden>
+        <p class="eyebrow">ACCOUNT RECOVERY</p>
+        <h2 id="account-recovery-title">アカウント復旧</h2>
+        <p class="helper">本人確認後、対象のログインIDに一時パスワードを発行します。本人へ安全な別経路で伝えてください。</p>
+        <form id="password-reset-form">
+          <label for="reset-user-id">対象のログインID</label>
+          <input id="reset-user-id" name="userId" autocomplete="off" maxlength="64" required>
+          <button type="submit">一時パスワードを発行</button>
+        </form>
+        <div id="reset-result" class="secret-output" aria-live="polite" hidden></div>
+        <div class="form-actions">
+          <button id="back-from-account-recovery" class="secondary-button" type="button">管理者画面へ戻る</button>
+        </div>
+      </section>
+      <p id="notice" class="notice" role="status" aria-live="polite"></p>
+      <footer>医療・コンディション情報は、許可されたユーザーのみが利用できます。</footer>
+    </main>
+    <?!= include_('JavaScript'); ?>
+  </body>
+</html>

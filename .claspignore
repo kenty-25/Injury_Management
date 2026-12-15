@@ -2,6 +2,7 @@ node_modules/**
 scripts/**
 tests/**
 PasswordKdfEntry.js
+IMSスポーツ医療ロゴ.png
 package.json
 package-lock.json
 .gitignore

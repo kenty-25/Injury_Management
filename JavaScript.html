@@ -11,7 +11,9 @@
     const injuryEditorPanel = document.getElementById('injury-editor-panel');
     const injuryDetailPanel = document.getElementById('injury-detail-panel');
     const appPanel = document.getElementById('app-panel');
+    const staffAccountPanel = document.getElementById('staff-account-panel');
     const accountRecoveryPanel = document.getElementById('account-recovery-panel');
+    const adminPlayerEditPanel = document.getElementById('admin-player-edit-panel');
     const notice = document.getElementById('notice');
     const trainerActionCheckFields = [
       'icing', 'taping', 'stretching', 'massage', 'rehabilitation',
@@ -19,13 +21,16 @@
     ];
     const panels = [
       loginPanel, bootstrapPanel, forgotPanel, passwordChangePanel,
-      injuryEditorPanel, injuryDetailPanel, appPanel, accountRecoveryPanel
+      injuryEditorPanel, injuryDetailPanel, appPanel, accountRecoveryPanel,
+      staffAccountPanel, adminPlayerEditPanel
     ];
     let activeInjury = null;
     let activePlayerName = '';
     let activeTrainerActions = [];
     let pendingCreateRequestId = '';
     let pendingTrainerActionRequestId = '';
+    let activeAdminPlayer = null;
+    let adminPlayers = [];
 
     function showMessage(message, kind) {
       notice.textContent = message || '';
@@ -38,15 +43,76 @@
       });
     }
 
+    function isAdminManager(role) {
+      return role === 'admin' || role === 'manager';
+    }
+
+    function canCreatePlayerAccounts(role) {
+      return isAdminManager(role) || role === 'coach' || role === 'trainer';
+    }
+
+    function canManageInjuries(role) {
+      return role === 'admin' || role === 'manager' ||
+        role === 'coach' || role === 'trainer';
+    }
+
+    function roleLabel(role) {
+      const labels = {
+        admin: '管理者',
+        manager: '監督',
+        coach: 'コーチ',
+        trainer: 'トレーナー',
+        staff: 'スタッフ',
+        player: '選手'
+      };
+      return labels[role] || 'ユーザー';
+    }
+
+    function conditionTone(status) {
+      if (status === '再発した' || status === '痛みが残っている') return 'urgent';
+      if (status === '治療中' || status === '違和感が残っている') return 'care';
+      if (status === 'リハビリ中') return 'rehab';
+      if (status === '改善傾向' || status === 'ほぼ回復') return 'improving';
+      if (status === '完治') return 'recovered';
+      return 'unknown';
+    }
+
+    function conditionPriority(status) {
+      const priority = {
+        '再発した': 0,
+        '痛みが残っている': 1,
+        '治療中': 2,
+        'リハビリ中': 3,
+        '違和感が残っている': 4,
+        '改善傾向': 5,
+        'ほぼ回復': 6,
+        'その他': 7,
+        '完治': 8
+      };
+      return Object.prototype.hasOwnProperty.call(priority, status)
+        ? priority[status]
+        : 7;
+    }
+
     function showAccount(user) {
       currentUser = user;
       document.getElementById('welcome-title').textContent =
         user.displayName + ' さん、お疲れさまです';
       document.getElementById('account-summary').textContent =
-        user.role === 'trainer' ? '管理者としてログイン中' : '選手としてログイン中';
-      document.getElementById('trainer-tools').hidden = user.role !== 'trainer';
-      document.getElementById('trainer-records').hidden = user.role !== 'trainer';
-      document.getElementById('player-tools').hidden = user.role !== 'player';
+        roleLabel(user.role) + (user.role === 'staff' ? '・閲覧のみ' : '');
+      document.getElementById('account-summary').hidden = false;
+      const isPlayer = user.role === 'player';
+      const isAccountManager = isAdminManager(user.role);
+      const canCreatePlayerAccount = canCreatePlayerAccounts(user.role);
+      document.getElementById('trainer-tools').hidden = !isAccountManager;
+      document.getElementById('trainer-records').hidden = isPlayer;
+      document.getElementById('player-tools').hidden = !isPlayer;
+      document.getElementById('admin-player-management').hidden = !canCreatePlayerAccount;
+      document.getElementById('new-admin-player').hidden = !isAccountManager;
+      document.getElementById('open-staff-account').hidden = !isAccountManager;
+      document.getElementById('staff-account-admin-option').hidden = user.role !== 'admin';
+      document.getElementById('export-admin-csv').hidden =
+        !canManageInjuries(user.role);
       document.getElementById('cancel-password-change').hidden = user.mustChangePassword;
       if (user.mustChangePassword) {
         document.getElementById('password-change-help').textContent =
@@ -59,14 +125,16 @@
         '現在のパスワードを確認して、新しいパスワードに変更します。';
       setPanel(appPanel);
       showMessage('', 'success');
-      if (user.role === 'player') {
+      if (isPlayer) {
         loadMyInjuries();
       } else {
         loadTrainerInjuries();
+        loadAdminData();
       }
     }
 
     function clearDisplayedSecrets() {
+      document.getElementById('account-summary').hidden = true;
       ['reset-result', 'owner-recovery-result'].forEach(function (id) {
         const output = document.getElementById(id);
         output.replaceChildren();
@@ -76,6 +144,18 @@
       document.getElementById('trainer-injury-list').replaceChildren();
       document.getElementById('injury-detail-fields').replaceChildren();
       document.getElementById('trainer-action-list').replaceChildren();
+      document.getElementById('admin-player-list').replaceChildren();
+      document.getElementById('admin-search-results').replaceChildren();
+      document.getElementById('admin-metrics').replaceChildren();
+      document.getElementById('admin-account-secret').replaceChildren();
+      document.getElementById('admin-account-secret').hidden = true;
+      document.getElementById('staff-account-form').reset();
+      document.getElementById('staff-account-secret').replaceChildren();
+      document.getElementById('staff-account-secret').hidden = true;
+      document.getElementById('admin-player-form').reset();
+      document.getElementById('admin-player-form').hidden = true;
+      document.getElementById('admin-account-form').reset();
+      document.getElementById('admin-account-form').hidden = true;
       document.getElementById('injury-form').reset();
       document.getElementById('trainer-action-form').reset();
       document.getElementById('trainer-action-form').hidden = true;
@@ -85,6 +165,8 @@
       activeInjury = null;
       activePlayerName = '';
       activeTrainerActions = [];
+      activeAdminPlayer = null;
+      adminPlayers = [];
       pendingCreateRequestId = '';
       pendingTrainerActionRequestId = '';
     }
@@ -149,6 +231,277 @@
         .listTrainerInjuries(sessionToken);
     }
 
+    function loadAdminData() {
+      loadAdminDashboard();
+      if (canCreatePlayerAccounts(currentUser.role)) {
+        loadAdminPlayers();
+      } else {
+        adminPlayers = [];
+        google.script.run
+          .withSuccessHandler(function (result) {
+            if (!result || !result.ok) {
+              showMessage(result && result.message ? result.message : '選手一覧を読み込めませんでした。');
+              return;
+            }
+            renderAdminPlayerFilter(result.players);
+          })
+          .withFailureHandler(handleRpcFailure)
+          .listManagementPlayerOptions(sessionToken);
+      }
+      searchAdminRecords({});
+    }
+
+    function loadAdminDashboard() {
+      google.script.run
+        .withSuccessHandler(function (result) {
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : '集計を読み込めませんでした。');
+            return;
+          }
+          renderAdminDashboard(result.dashboard);
+        })
+        .withFailureHandler(handleRpcFailure)
+        .getAdminDashboard(sessionToken);
+    }
+
+    function renderAdminDashboard(dashboard) {
+      const metrics = [
+        ['登録選手数', dashboard.playerCount, 'roster'],
+        ['怪我総件数', dashboard.injuryCount, 'total'],
+        ['治療中の選手', dashboard.treatmentPlayerCount, 'attention'],
+        ['リハビリ中の選手', dashboard.rehabilitationPlayerCount, 'rehab'],
+        ['完治した怪我', dashboard.completedInjuryCount, 'recovered'],
+        ['病院受診件数', dashboard.hospitalVisitCount, 'medical'],
+        ['休養中の選手', dashboard.restingPlayerCount, 'rest']
+      ];
+      const container = document.getElementById('admin-metrics');
+      container.replaceChildren();
+      metrics.forEach(function (metric) {
+        const card = document.createElement('div');
+        card.className = 'admin-metric';
+        card.dataset.tone = metric[2];
+        const label = document.createElement('span');
+        label.textContent = metric[0];
+        const value = document.createElement('strong');
+        value.textContent = String(metric[1]);
+        card.append(label, value);
+        container.appendChild(card);
+      });
+      renderBarChart('monthly-chart', dashboard.monthly);
+      renderBarChart('body-part-chart', dashboard.bodyParts);
+      renderBarChart('injury-type-chart', dashboard.injuryTypes);
+      renderBarChart('status-chart', dashboard.statuses);
+      renderBarChart('player-chart', dashboard.players);
+    }
+
+    function renderBarChart(elementId, values) {
+      const chart = document.getElementById(elementId);
+      chart.replaceChildren();
+      if (!values.length) {
+        const empty = document.createElement('p');
+        empty.className = 'helper';
+        empty.textContent = 'データはありません。';
+        chart.appendChild(empty);
+        return;
+      }
+      const maximum = Math.max.apply(null, values.map(function (item) {
+        return item.value;
+      }));
+      values.forEach(function (item) {
+        const row = document.createElement('div');
+        row.className = 'bar-row';
+        const label = document.createElement('span');
+        label.className = 'bar-label';
+        label.textContent = item.label;
+        const track = document.createElement('div');
+        track.className = 'bar-track';
+        const fill = document.createElement('div');
+        fill.className = 'bar-fill';
+        fill.style.width = String(Math.max(2, item.value / maximum * 100)) + '%';
+        track.appendChild(fill);
+        const count = document.createElement('span');
+        count.textContent = String(item.value);
+        row.append(label, track, count);
+        chart.appendChild(row);
+      });
+    }
+
+    function loadAdminPlayers() {
+      google.script.run
+        .withSuccessHandler(function (result) {
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : '選手情報を読み込めませんでした。');
+            return;
+          }
+          adminPlayers = result.players;
+          renderAdminPlayerFilter(adminPlayers);
+          renderAdminPlayers(adminPlayers);
+        })
+        .withFailureHandler(handleRpcFailure)
+        .listAdminPlayers(sessionToken);
+    }
+
+    function renderAdminPlayerFilter(players) {
+      const select = document.getElementById('search-player');
+      const selectedPlayerId = select.value;
+      select.replaceChildren();
+      const allOption = document.createElement('option');
+      allOption.value = '';
+      allOption.textContent = 'すべての選手';
+      select.appendChild(allOption);
+      players.slice().sort(function (left, right) {
+        return left.playerName.localeCompare(right.playerName) ||
+          left.playerId.localeCompare(right.playerId);
+      }).forEach(function (player) {
+        const option = document.createElement('option');
+        option.value = player.playerId;
+        option.textContent = player.playerName +
+          (player.position ? ' / ' + player.position : '');
+        select.appendChild(option);
+      });
+      select.value = selectedPlayerId;
+    }
+
+    function setAdminPositionOptions(position) {
+      const select = document.getElementById('admin-player-position');
+      Array.from(select.options).forEach(function (option) {
+        if (option.dataset.legacyPosition === 'true') option.remove();
+      });
+      if (position && !Array.from(select.options).some(function (option) {
+        return option.value === position;
+      })) {
+        const legacyOption = document.createElement('option');
+        legacyOption.value = position;
+        legacyOption.textContent = position + '（登録済み）';
+        legacyOption.dataset.legacyPosition = 'true';
+        select.appendChild(legacyOption);
+      }
+      select.value = position || '';
+    }
+
+    function renderAdminPlayers(players) {
+      const list = document.getElementById('admin-player-list');
+      list.replaceChildren();
+      if (!players.length) {
+        const empty = document.createElement('p');
+        empty.className = 'helper';
+        empty.textContent = '選手情報はまだありません。';
+        list.appendChild(empty);
+        return;
+      }
+      players.forEach(function (player) {
+        const item = document.createElement('article');
+        item.className = 'injury-item';
+        const title = document.createElement('h4');
+        title.textContent = (player.jerseyNumber ? '#' + player.jerseyNumber + ' ' : '') +
+          player.playerName;
+        const meta = document.createElement('p');
+        meta.className = 'admin-player-meta';
+        meta.textContent = 'ID: ' + player.playerId +
+          (player.position ? ' / ' + player.position : '') +
+          ' / 選手情報: ' + (player.active ? '有効' : '停止中') +
+          ' / アカウント: ' + (player.hasAccount
+            ? (player.accountActive ? '有効' : '停止中') +
+              (player.userId ? ' (' + player.userId + ')' : '')
+            : '未作成');
+        const actions = document.createElement('div');
+        actions.className = 'admin-player-actions';
+        if (isAdminManager(currentUser.role)) {
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.className = 'secondary-button';
+          edit.textContent = '選手情報を編集';
+          edit.dataset.playerAction = 'edit';
+          edit.dataset.playerId = player.playerId;
+          actions.appendChild(edit);
+        }
+        if (canCreatePlayerAccounts(currentUser.role) &&
+            player.active && !player.hasAccount) {
+          const createAccount = document.createElement('button');
+          createAccount.type = 'button';
+          createAccount.textContent = 'アカウント作成';
+          createAccount.dataset.playerAction = 'create-account';
+          createAccount.dataset.playerId = player.playerId;
+          actions.appendChild(createAccount);
+        } else if (isAdminManager(currentUser.role) &&
+            player.hasAccount && (player.accountActive || player.active)) {
+          const toggleAccount = document.createElement('button');
+          toggleAccount.type = 'button';
+          toggleAccount.textContent = player.accountActive ? 'アカウント停止' : 'アカウント再開';
+          toggleAccount.dataset.playerAction = 'toggle-account';
+          toggleAccount.dataset.playerId = player.playerId;
+          actions.appendChild(toggleAccount);
+        }
+        item.append(title, meta, actions);
+        list.appendChild(item);
+      });
+    }
+
+    function searchAdminRecords(filters) {
+      google.script.run
+        .withSuccessHandler(function (result) {
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : '怪我記録を検索できませんでした。');
+            return;
+          }
+          document.getElementById('admin-search-count').textContent =
+            result.totalCount + '件の怪我記録';
+          renderAdminSearchResults(result.injuries);
+        })
+        .withFailureHandler(handleRpcFailure)
+        .searchAdminInjuries(sessionToken, filters);
+    }
+
+    function renderAdminSearchResults(injuries) {
+      const list = document.getElementById('admin-search-results');
+      list.replaceChildren();
+      if (!injuries.length) {
+        const empty = document.createElement('p');
+        empty.className = 'helper';
+        empty.textContent = '条件に一致する怪我記録はありません。';
+        list.appendChild(empty);
+        return;
+      }
+      injuries.forEach(function (injury) {
+        const item = document.createElement('article');
+        item.className = 'injury-item search-injury-item';
+        const tone = conditionTone(injury.currentStatus);
+        item.dataset.tone = tone;
+        const title = document.createElement('h4');
+        title.textContent = injury.playerName;
+        const injuryLabel = document.createElement('p');
+        injuryLabel.className = 'injury-item-label';
+        injuryLabel.textContent = injury.injuryName + '・' + injury.bodyPart;
+        const heading = document.createElement('div');
+        heading.className = 'injury-item-heading';
+        const badge = document.createElement('span');
+        badge.className = 'condition-badge';
+        badge.dataset.tone = tone;
+        badge.textContent = injury.currentStatus || '状態未入力';
+        heading.append(title, badge);
+        const meta = document.createElement('div');
+        meta.className = 'injury-item-meta';
+        [
+          '発生日 ' + injury.injuryDate,
+          '受診 ' + (injury.hospitalVisited || '未記録'),
+          '休養 ' + (injury.restDays === '' ? '未確定' : injury.restDays + '日')
+        ].forEach(function (text) {
+          const entry = document.createElement('span');
+          entry.textContent = text;
+          meta.appendChild(entry);
+        });
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = '詳細を表示';
+        button.dataset.injuryId = injury.injuryId;
+        const actions = document.createElement('div');
+        actions.className = 'injury-item-actions';
+        actions.appendChild(button);
+        item.append(heading, injuryLabel, meta, actions);
+        list.appendChild(item);
+      });
+    }
+
     function renderTrainerInjuryList(injuries) {
       const list = document.getElementById('trainer-injury-list');
       list.replaceChildren();
@@ -160,17 +513,33 @@
         return;
       }
 
-      injuries.forEach(function (injury) {
+      injuries.slice().sort(function (left, right) {
+        return conditionPriority(left.currentStatus) - conditionPriority(right.currentStatus) ||
+          String(right.injuryDate || '').localeCompare(String(left.injuryDate || ''));
+      }).forEach(function (injury) {
         const item = document.createElement('article');
-        item.className = 'injury-item';
+        item.className = 'injury-item trainer-injury-item';
+        const tone = conditionTone(injury.currentStatus);
+        item.dataset.tone = tone;
         const title = document.createElement('h4');
-        title.textContent = injury.injuryName + '・' + injury.bodyPart;
-        const player = document.createElement('p');
-        player.textContent = '選手: ' + injury.playerName + ' / ID: ' + injury.playerId;
-        const status = document.createElement('p');
-        status.textContent = '発生日: ' + injury.injuryDate +
-          ' / 状態: ' + injury.currentStatus +
-          ' / 対応履歴: ' + injury.actionCount + '件';
+        title.textContent = injury.playerName;
+        const heading = document.createElement('div');
+        heading.className = 'injury-item-heading';
+        const status = document.createElement('span');
+        status.className = 'condition-badge';
+        status.dataset.tone = tone;
+        status.textContent = injury.currentStatus || '状態未入力';
+        heading.append(title, status);
+        const injuryLabel = document.createElement('p');
+        injuryLabel.className = 'injury-item-label';
+        injuryLabel.textContent = injury.injuryName + '・' + injury.bodyPart;
+        const meta = document.createElement('div');
+        meta.className = 'injury-item-meta';
+        const date = document.createElement('span');
+        date.textContent = '発生日 ' + injury.injuryDate;
+        const actionCount = document.createElement('span');
+        actionCount.textContent = '対応履歴 ' + injury.actionCount + '件';
+        meta.append(date, actionCount);
         const actions = document.createElement('div');
         actions.className = 'injury-item-actions';
         const detailButton = document.createElement('button');
@@ -178,7 +547,7 @@
         detailButton.textContent = '詳細・対応履歴';
         detailButton.dataset.injuryId = injury.injuryId;
         actions.appendChild(detailButton);
-        item.append(title, player, status, actions);
+        item.append(heading, injuryLabel, meta, actions);
         list.appendChild(item);
       });
     }
@@ -235,14 +604,14 @@
           showInjuryEditor(activeInjury);
         } else {
           renderInjuryDetail(activeInjury);
-          if (currentUser.role === 'trainer') {
+          if (currentUser.role !== 'player') {
             renderTrainerActions(result.actions);
           }
           setPanel(injuryDetailPanel);
           showMessage('', 'info');
         }
       };
-      if (currentUser.role === 'trainer') {
+      if (currentUser.role !== 'player') {
         google.script.run
           .withSuccessHandler(handleResult)
           .withFailureHandler(handleRpcFailure)
@@ -302,58 +671,215 @@
     }
 
     function renderInjuryDetail(injury) {
+      const status = injury.currentStatus || '状態未入力';
       document.getElementById('injury-detail-title').textContent =
-        (activePlayerName ? activePlayerName + '・' : '') +
         injury.injuryName + '・' + injury.bodyPart;
+      const playerLabel = document.getElementById('injury-detail-player');
+      playerLabel.textContent = activePlayerName ? '選手名: ' + activePlayerName : '';
+      playerLabel.hidden = currentUser.role === 'player' || !activePlayerName;
+      document.getElementById('injury-detail-meta').textContent =
+        '受傷日 ' + (injury.injuryDate || '未入力');
+      document.getElementById('injury-current-status').textContent = status;
+      document.getElementById('injury-current-status').dataset.tone =
+        conditionTone(status);
       document.getElementById('edit-injury').hidden =
         currentUser.role !== 'player';
       document.getElementById('trainer-action-section').hidden =
-        currentUser.role !== 'trainer';
-      const labels = [
-        ['injuryDate', '発生日'],
-        ['symptoms', '症状・詳細'],
-        ['occurrence', '発生状況'],
-        ['impact', 'プレーへの影響'],
-        ['playStatus', 'プレー継続状況'],
-        ['restStartDate', '休養開始日'],
-        ['restEndDate', '休養終了日'],
-        ['restDays', '休養日数（開始日・終了日を含む）'],
-        ['practiceReturnDate', '練習再開日'],
-        ['matchReturnDate', '試合復帰日'],
-        ['normalReturnDate', '通常プレー復帰日'],
-        ['recoveryDate', '完治・改善日'],
-        ['recoveryDays', '回復日数（発生日を含む）'],
-        ['recoveryStatus', '回復状態・未復帰時の状況'],
-        ['hospitalVisited', '病院・医療機関の受診'],
-        ['hospitalName', '病院・医療機関名'],
-        ['visitDate', '受診日'],
-        ['department', '診療科'],
-        ['diagnosis', '医師の診断内容'],
-        ['examination', '検査内容'],
-        ['treatment', '治療・処置内容'],
-        ['medication', '薬の処方内容'],
-        ['followUp', '通院・再診状況'],
-        ['nextVisitDate', '次回受診予定日'],
-        ['currentStatus', '現在の状態'],
-        ['painLevel', '現在の痛み（0～10）'],
-        ['currentImpact', '現在のプレーへの影響'],
-        ['currentAbility', '現在できる運動・プレー'],
-        ['restrictedMovement', '制限している動作'],
-        ['playerComment', '選手本人のコメント'],
-        ['updatedAt', '最終更新日時']
-      ];
+        currentUser.role === 'player';
+      document.getElementById('new-trainer-action').hidden =
+        !canManageInjuries(currentUser.role);
+      const summary = document.getElementById('injury-detail-summary');
+      summary.replaceChildren();
+      [
+        ['受傷日', injury.injuryDate || '未入力'],
+        [
+          '休養期間',
+          injury.restDays === null || injury.restDays === undefined
+            ? '未確定'
+            : injury.restDays + '日'
+        ],
+        [
+          '回復期間',
+          injury.recoveryDays === null || injury.recoveryDays === undefined
+            ? '未確定'
+            : injury.recoveryDays + '日'
+        ],
+        [
+          '現在の痛み',
+          injury.painLevel === '' || injury.painLevel === null ||
+            injury.painLevel === undefined
+            ? '未記録'
+            : injury.painLevel + ' / 10'
+        ]
+      ].forEach(function (fact) {
+        const card = document.createElement('div');
+        card.className = 'medical-fact';
+        const label = document.createElement('span');
+        label.textContent = fact[0];
+        const value = document.createElement('strong');
+        value.textContent = String(fact[1]);
+        card.append(label, value);
+        summary.appendChild(card);
+      });
+
+      const timelineEvents = [];
+      let timelineOrder = 0;
+      function addTimelineEvent(date, title, description) {
+        if (!date) return;
+        timelineEvents.push({
+          date: String(date),
+          order: timelineOrder++,
+          title: title,
+          description: description
+        });
+      }
+      addTimelineEvent(
+        injury.injuryDate,
+        '受傷',
+        [injury.injuryName, injury.bodyPart, injury.symptoms].filter(Boolean).join(' / ')
+      );
+      if (injury.hospitalVisited === 'はい') {
+        addTimelineEvent(
+          injury.visitDate,
+          '医療機関を受診',
+          [injury.hospitalName, injury.department, injury.diagnosis]
+            .filter(Boolean)
+            .join(' / ')
+        );
+      } else if (injury.hospitalVisited === 'いいえ') {
+        addTimelineEvent(injury.injuryDate, '医療機関の受診なし', '');
+      }
+      [
+        ['restStartDate', '休養開始'],
+        ['restEndDate', '休養終了'],
+        ['practiceReturnDate', '練習復帰'],
+        ['matchReturnDate', '試合復帰'],
+        ['normalReturnDate', '通常プレー復帰'],
+        ['recoveryDate', '完治・改善']
+      ].forEach(function (event) {
+        addTimelineEvent(injury[event[0]], event[1], '');
+      });
+      if (injury.updatedAt) {
+        const updatedDate = String(injury.updatedAt).slice(0, 10);
+        addTimelineEvent(
+          updatedDate,
+          '記録を更新',
+          '現在の状態: ' + status
+        );
+      }
+      timelineEvents.sort(function (left, right) {
+        return left.date.localeCompare(right.date) || left.order - right.order;
+      });
+      const timeline = document.getElementById('injury-timeline');
+      timeline.replaceChildren();
+      timelineEvents.forEach(function (event) {
+        const item = document.createElement('li');
+        item.className = 'medical-event';
+        const date = document.createElement('time');
+        date.dateTime = event.date.slice(0, 10);
+        date.textContent = event.date.slice(0, 10);
+        const heading = document.createElement('h4');
+        heading.textContent = event.title;
+        item.append(date, heading);
+        if (event.description) {
+          const description = document.createElement('p');
+          description.textContent = event.description;
+          item.appendChild(description);
+        }
+        timeline.appendChild(item);
+      });
+
       const details = document.getElementById('injury-detail-fields');
       details.replaceChildren();
-      labels.forEach(function (entry) {
-        const value = injury[entry[0]];
-        const displayValue = entry[0] === 'restDays' || entry[0] === 'recoveryDays'
-          ? value === null ? '未確定' : value + '日'
-          : value === '' || value === null || value === undefined ? '未入力' : String(value);
-        const term = document.createElement('dt');
-        term.textContent = entry[1];
-        const description = document.createElement('dd');
-        description.textContent = displayValue;
-        details.append(term, description);
+      const medicalSections = [
+        {
+          title: '受傷時の状況',
+          fields: [
+            ['symptoms', '症状・詳細'],
+            ['occurrence', '発生状況'],
+            ['impact', 'プレーへの影響'],
+            ['playStatus', 'プレー継続状況']
+          ]
+        },
+        {
+          title: '休養・復帰',
+          fields: [
+            ['restStartDate', '休養開始日'],
+            ['restEndDate', '休養終了日'],
+            ['restDays', '休養日数（開始日・終了日を含む）', true],
+            ['practiceReturnDate', '練習再開日'],
+            ['matchReturnDate', '試合復帰日'],
+            ['normalReturnDate', '通常プレー復帰日'],
+            ['recoveryDate', '完治・改善日'],
+            ['recoveryDays', '回復日数（発生日を含む）', true],
+            ['recoveryStatus', '回復状態・未復帰時の状況']
+          ]
+        },
+        {
+          title: '医療機関',
+          fields: injury.hospitalVisited === 'はい'
+            ? [
+                ['hospitalVisited', '受診状況'],
+                ['hospitalName', '病院・医療機関名'],
+                ['visitDate', '受診日'],
+                ['department', '診療科'],
+                ['diagnosis', '医師の診断内容'],
+                ['examination', '検査内容'],
+                ['treatment', '治療・処置内容'],
+                ['medication', '薬の処方内容'],
+                ['followUp', '通院・再診状況'],
+                ['nextVisitDate', '次回受診予定日']
+              ]
+            : [['hospitalVisited', '受診状況']]
+        },
+        {
+          title: '現在の状態',
+          fields: [
+            ['currentStatus', '状態'],
+            ['painLevel', '痛み（0～10）'],
+            ['currentImpact', '現在のプレーへの影響'],
+            ['currentAbility', '現在できる運動・プレー'],
+            ['restrictedMovement', '制限している動作'],
+            ['playerComment', '選手本人のコメント'],
+            ['updatedAt', '最終更新日時']
+          ]
+        }
+      ];
+      medicalSections.forEach(function (sectionData) {
+        const entries = sectionData.fields.filter(function (field) {
+          const value = injury[field[0]];
+          return field[2] === true ||
+            !(value === '' || value === null || value === undefined);
+        });
+        if (!entries.length) return;
+
+        const section = document.createElement('section');
+        section.className = 'medical-record-section';
+        const heading = document.createElement('h3');
+        heading.textContent = sectionData.title;
+        const list = document.createElement('dl');
+        entries.forEach(function (field) {
+          const value = injury[field[0]];
+          const term = document.createElement('dt');
+          term.textContent = field[1];
+          const description = document.createElement('dd');
+          if (field[0] === 'restDays' || field[0] === 'recoveryDays') {
+            description.textContent = value === null || value === undefined
+              ? '未確定'
+              : value + '日';
+          } else if (field[0] === 'hospitalVisited') {
+            description.textContent = value === 'はい'
+              ? '受診あり'
+              : value === 'いいえ' ? '受診なし' : '未記録';
+          } else if (field[0] === 'painLevel') {
+            description.textContent = value + ' / 10';
+          } else {
+            description.textContent = String(value);
+          }
+          list.append(term, description);
+        });
+        section.append(heading, list);
+        details.appendChild(section);
       });
     }
 
@@ -362,6 +888,8 @@
       const list = document.getElementById('trainer-action-list');
       list.replaceChildren();
       document.getElementById('trainer-action-form').hidden = true;
+      document.getElementById('new-trainer-action').hidden =
+        !canManageInjuries(currentUser.role);
       if (!activeTrainerActions.length) {
         const empty = document.createElement('p');
         empty.className = 'helper';
@@ -395,18 +923,24 @@
           paragraph.textContent = text;
           item.appendChild(paragraph);
         });
-        const editButton = document.createElement('button');
-        editButton.type = 'button';
-        editButton.className = 'secondary-button';
-        editButton.textContent = '編集';
-        editButton.dataset.actionId = action.actionId;
         item.prepend(title);
-        item.appendChild(editButton);
+        if (canManageInjuries(currentUser.role)) {
+          const editButton = document.createElement('button');
+          editButton.type = 'button';
+          editButton.className = 'secondary-button';
+          editButton.textContent = '編集';
+          editButton.dataset.actionId = action.actionId;
+          item.appendChild(editButton);
+        }
         list.appendChild(item);
       });
     }
 
     function showTrainerActionForm(action) {
+      if (!canManageInjuries(currentUser.role)) {
+        showMessage('対応履歴を編集する権限がありません。');
+        return;
+      }
       const form = document.getElementById('trainer-action-form');
       form.reset();
       form.elements.actionId.value = action ? action.actionId : '';
@@ -497,7 +1031,7 @@
           button.disabled = false;
           handleRpcFailure(error);
         })
-        .createInitialTrainer(
+        .createInitialAdmin(
           values.bootstrapToken,
           values.userId,
           values.displayName,
@@ -605,9 +1139,33 @@
       showMessage('', 'info');
     });
 
+    document.getElementById('open-staff-account').addEventListener('click', function () {
+      if (!currentUser || !isAdminManager(currentUser.role)) {
+        showMessage('管理者または監督のみ利用できます。');
+        return;
+      }
+      document.getElementById('staff-account-form').reset();
+      const output = document.getElementById('staff-account-secret');
+      output.replaceChildren();
+      output.hidden = true;
+      setPanel(staffAccountPanel);
+      staffAccountPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showMessage('', 'info');
+    });
+
+    document.getElementById('cancel-staff-account').addEventListener('click', function () {
+      document.getElementById('staff-account-form').reset();
+      const output = document.getElementById('staff-account-secret');
+      output.replaceChildren();
+      output.hidden = true;
+      setPanel(appPanel);
+      appPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showMessage('', 'info');
+    });
+
     document.getElementById('open-account-recovery').addEventListener('click', function () {
-      if (!currentUser || currentUser.role !== 'trainer') {
-        showMessage('管理者のみ利用できます。');
+      if (!currentUser || !isAdminManager(currentUser.role)) {
+        showMessage('管理者または監督のみ利用できます。');
         return;
       }
       document.getElementById('password-reset-form').reset();
@@ -687,7 +1245,7 @@
       activePlayerName = '';
       setPanel(appPanel);
       showMessage('', 'info');
-      if (currentUser.role === 'trainer') {
+      if (currentUser.role !== 'player') {
         loadTrainerInjuries();
       }
     });
@@ -854,6 +1412,259 @@
         })
         .resetUserPassword(sessionToken, targetUserId);
       form.reset();
+    });
+
+    document.getElementById('new-admin-player').addEventListener('click', function () {
+      activeAdminPlayer = null;
+      const form = document.getElementById('admin-player-form');
+      form.reset();
+      setAdminPositionOptions('');
+      form.elements.active.checked = true;
+      form.elements.expectedUpdatedAt.value = '';
+      form.hidden = false;
+      document.getElementById('admin-player-editor-title').textContent = '選手を追加';
+      document.getElementById('admin-account-form').hidden = true;
+      setPanel(adminPlayerEditPanel);
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('cancel-admin-player').addEventListener('click', function () {
+      activeAdminPlayer = null;
+      const form = document.getElementById('admin-player-form');
+      form.reset();
+      form.hidden = true;
+      setPanel(appPanel);
+      showMessage('', 'info');
+    });
+
+    document.getElementById('admin-player-list').addEventListener('click', function (event) {
+      const button = event.target.closest('button[data-player-action][data-player-id]');
+      if (!button) return;
+      const player = adminPlayers.find(function (item) {
+        return item.playerId === button.dataset.playerId;
+      });
+      if (!player) {
+        showMessage('選手情報を再読み込みしてください。');
+        return;
+      }
+
+      if (button.dataset.playerAction === 'edit') {
+        activeAdminPlayer = player;
+        const form = document.getElementById('admin-player-form');
+        form.reset();
+        setAdminPositionOptions(player.position);
+        form.elements.playerName.value = player.playerName;
+        form.elements.jerseyNumber.value = player.jerseyNumber;
+        form.elements.position.value = player.position;
+        form.elements.active.checked = player.active;
+        form.elements.expectedUpdatedAt.value = player.updatedAt;
+        form.hidden = false;
+        document.getElementById('admin-player-editor-title').textContent = '選手情報を編集';
+        document.getElementById('admin-account-form').hidden = true;
+        setPanel(adminPlayerEditPanel);
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      if (button.dataset.playerAction === 'create-account') {
+        activeAdminPlayer = player;
+        const form = document.getElementById('admin-account-form');
+        form.reset();
+        form.elements.playerId.value = player.playerId;
+        document.getElementById('admin-account-title').textContent =
+          player.playerName + ' の選手アカウントを作成';
+        form.hidden = false;
+        const secret = document.getElementById('admin-account-secret');
+        secret.replaceChildren();
+        secret.hidden = true;
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      if (button.dataset.playerAction === 'toggle-account') {
+        const nextActive = !player.accountActive;
+        const message = nextActive ? 'このアカウントを再開しますか？' : 'このアカウントを停止しますか？';
+        if (!window.confirm(message)) return;
+        button.disabled = true;
+        google.script.run
+          .withSuccessHandler(function (result) {
+            if (!result || !result.ok) {
+              button.disabled = false;
+              showMessage(result && result.message ? result.message : 'アカウント状態を変更できませんでした。');
+              return;
+            }
+            loadAdminPlayers();
+            showMessage(nextActive ? 'アカウントを再開しました。' : 'アカウントを停止しました。', 'success');
+          })
+          .withFailureHandler(function (error) {
+            button.disabled = false;
+            handleRpcFailure(error);
+          })
+          .setPlayerAccountActive(sessionToken, player.userId, nextActive);
+      }
+    });
+
+    document.getElementById('admin-player-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const input = {
+        playerId: activeAdminPlayer ? activeAdminPlayer.playerId : '',
+        playerName: form.elements.playerName.value,
+        jerseyNumber: form.elements.jerseyNumber.value,
+        position: form.elements.position.value,
+        active: form.elements.active.checked,
+        expectedUpdatedAt: form.elements.expectedUpdatedAt.value
+      };
+      button.disabled = true;
+      showMessage('選手情報を保存しています…', 'info');
+      google.script.run
+        .withSuccessHandler(function (result) {
+          button.disabled = false;
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : '選手情報を保存できませんでした。');
+            return;
+          }
+          activeAdminPlayer = null;
+          form.reset();
+          form.hidden = true;
+          setPanel(appPanel);
+          loadAdminPlayers();
+          loadAdminDashboard();
+          showMessage('選手情報を保存しました。', 'success');
+        })
+        .withFailureHandler(function (error) {
+          button.disabled = false;
+          handleRpcFailure(error);
+        })
+        .saveAdminPlayer(sessionToken, input);
+    });
+
+    document.getElementById('cancel-admin-account').addEventListener('click', function () {
+      const form = document.getElementById('admin-account-form');
+      form.reset();
+      form.hidden = true;
+      activeAdminPlayer = null;
+    });
+
+    document.getElementById('admin-account-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      showMessage('アカウントを作成しています…', 'info');
+      google.script.run
+        .withSuccessHandler(function (result) {
+          button.disabled = false;
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : 'アカウントを作成できませんでした。');
+            return;
+          }
+          form.reset();
+          form.hidden = true;
+          activeAdminPlayer = null;
+          displaySecret(
+            document.getElementById('admin-account-secret'),
+            'ログインID:',
+            result.userId,
+            result.temporaryPassword
+          );
+          loadAdminPlayers();
+          showMessage('一時パスワードを本人に安全な方法で伝えてください。初回ログイン時に変更が必要です。', 'success');
+        })
+        .withFailureHandler(function (error) {
+          button.disabled = false;
+          handleRpcFailure(error);
+        })
+        .createPlayerAccount(sessionToken, form.elements.playerId.value, form.elements.userId.value);
+    });
+
+    document.getElementById('staff-account-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      showMessage('アカウントを作成しています…', 'info');
+      google.script.run
+        .withSuccessHandler(function (result) {
+          button.disabled = false;
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : 'アカウントを作成できませんでした。');
+            return;
+          }
+          form.reset();
+          displaySecret(
+            document.getElementById('staff-account-secret'),
+            roleLabel(result.role) + 'アカウント ログインID:',
+            result.userId,
+            result.temporaryPassword
+          );
+          showMessage(
+            '一時パスワードを本人に安全な方法で伝えてください。初回ログイン時に変更が必要です。',
+            'success'
+          );
+        })
+        .withFailureHandler(function (error) {
+          button.disabled = false;
+          handleRpcFailure(error);
+        })
+        .createStaffAccount(
+          sessionToken,
+          form.elements.role.value,
+          form.elements.userId.value,
+          form.elements.displayName.value
+        );
+    });
+
+    document.getElementById('admin-search-form').addEventListener('submit', function (event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      searchAdminRecords({
+        playerId: form.elements.playerId.value,
+        bodyPart: form.elements.bodyPart.value,
+        injuryName: form.elements.injuryName.value,
+        month: form.elements.month.value,
+        currentStatus: form.elements.currentStatus.value,
+        hospitalVisited: form.elements.hospitalVisited.value
+      });
+    });
+
+    document.getElementById('admin-search-results').addEventListener('click', function (event) {
+      const button = event.target.closest('button[data-injury-id]');
+      if (button) openInjury(button.dataset.injuryId, false);
+    });
+
+    document.getElementById('export-admin-csv').addEventListener('click', function (event) {
+      const button = event.currentTarget;
+      button.disabled = true;
+      showMessage('CSVを作成しています…', 'info');
+      google.script.run
+        .withSuccessHandler(function (result) {
+          button.disabled = false;
+          if (!result || !result.ok) {
+            showMessage(result && result.message ? result.message : 'CSVを作成できませんでした。');
+            return;
+          }
+          const blob = new Blob(['\uFEFF', result.csv], {
+            type: 'text/csv;charset=utf-8'
+          });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = result.filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(function () {
+            URL.revokeObjectURL(url);
+          }, 1000);
+          showMessage('CSVをダウンロードしました。', 'success');
+        })
+        .withFailureHandler(function (error) {
+          button.disabled = false;
+          handleRpcFailure(error);
+        })
+        .exportAdminInjuriesCsv(sessionToken);
     });
 
     document.getElementById('logout-button').addEventListener('click', function (event) {

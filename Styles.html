@@ -2,9 +2,34 @@
   :root {
     color-scheme: light;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    color: #15241f;
-    background: #f2f5f3;
+    color: var(--ink);
+    background: var(--canvas);
     font-synthesis: none;
+    --canvas: #f0f1ed;
+    --canvas-soft: #f6f7f3;
+    --surface: #ffffff;
+    --surface-alt: #f8f8f5;
+    --ink: #1d2b29;
+    --muted: #5c6a65;
+    --line: #d7ddd8;
+    --line-strong: #bcc7c0;
+    --forest: #285a44;
+    --forest-dark: #1b4435;
+    --forest-soft: #e8eee8;
+    --slate: #35474c;
+    --danger: #a4473b;
+    --danger-soft: #f5e9e5;
+    --danger-line: #dfbbb3;
+    --amber: #8b5f24;
+    --amber-soft: #f3eddf;
+    --amber-line: #ddc99e;
+    --blue: #3b6278;
+    --blue-soft: #e8eff3;
+    --blue-line: #c1d2dc;
+    --success: #42634d;
+    --success-soft: #e9efe9;
+    --success-line: #c5d4c7;
+    --shadow: 0 2px 8px rgb(26 39 34 / 5%);
   }
 
   * {
@@ -18,60 +43,106 @@
   }
 
   .shell {
-    width: min(100% - 32px, 720px);
+    width: min(100% - 40px, 1240px);
     margin: 0 auto;
-    padding: 48px 0 24px;
+    padding: 30px 0 24px;
   }
 
   .brand {
     display: flex;
     align-items: center;
-    gap: 14px;
-    margin-bottom: 36px;
+    gap: 12px;
+    margin-bottom: 22px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
   }
 
-  .brand-mark {
-    display: grid;
-    width: 48px;
-    height: 48px;
-    place-items: center;
-    border-radius: 14px;
-    background: #087b58;
-    color: white;
-    font-size: 15px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
+  .brand-copy {
+    min-width: 0;
+  }
+
+  .brand-logo-frame {
+    flex: 0 0 auto;
+    width: 176px;
+    height: 72px;
+    overflow: hidden;
+  }
+
+  .brand-logo-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
   }
 
   .eyebrow {
     margin: 0 0 6px;
-    color: #087b58;
+    color: var(--forest);
     font-size: 11px;
-    font-weight: 750;
-    letter-spacing: 0.12em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
   }
 
   h1 {
     margin: 0;
+    color: var(--ink);
     font-size: clamp(18px, 4vw, 22px);
   }
 
+  h2,
+  h3,
+  h4 {
+    color: var(--ink);
+  }
+
   .auth-card {
-    padding: clamp(24px, 6vw, 40px);
-    border: 1px solid #e1e9e4;
-    border-radius: 20px;
-    background: white;
-    box-shadow: 0 12px 32px rgb(21 36 31 / 5%);
+    padding: clamp(20px, 3vw, 32px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  #login-panel,
+  #bootstrap-panel,
+  #forgot-panel,
+  #password-change-panel,
+  #staff-account-panel,
+  #account-recovery-panel,
+  #admin-player-edit-panel {
+    max-width: 720px;
+    margin-inline: auto;
+  }
+
+  #injury-editor-panel,
+  #injury-detail-panel {
+    max-width: 1020px;
+    margin-inline: auto;
   }
 
   .auth-card h2 {
-    margin: 12px 0;
+    margin: 8px 0 18px;
     font-size: clamp(21px, 5vw, 28px);
     line-height: 1.4;
   }
 
+  .account-role-badge {
+    flex: 0 0 auto;
+    max-width: 180px;
+    margin: 0 0 0 auto;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--forest-soft);
+    color: var(--forest-dark);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: right;
+  }
+
   footer {
-    color: #5e6f67;
+    color: var(--muted);
     font-size: 14px;
     line-height: 1.8;
   }
@@ -83,7 +154,8 @@
 
   label {
     margin-top: 8px;
-    font-size: 14px;
+    color: var(--ink);
+    font-size: 13px;
     font-weight: 650;
   }
 
@@ -91,11 +163,11 @@
   select,
   textarea {
     width: 100%;
-    min-height: 48px;
-    padding: 11px 13px;
-    border: 1px solid #cbd8d0;
-    border-radius: 10px;
-    background: white;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
     color: inherit;
     font: inherit;
   }
@@ -108,19 +180,19 @@
   input:focus,
   select:focus,
   textarea:focus {
-    border-color: #087b58;
-    outline: 3px solid rgb(8 123 88 / 14%);
+    border-color: var(--forest);
+    outline: 3px solid rgb(40 90 68 / 14%);
   }
 
   details {
     margin: 18px 0;
     padding: 0 0 16px;
-    border-bottom: 1px solid #e1e9e4;
+    border-bottom: 1px solid var(--line);
   }
 
   summary {
     padding: 10px 0;
-    color: #174e39;
+    color: var(--forest-dark);
     font-weight: 750;
     cursor: pointer;
   }
@@ -164,12 +236,12 @@
   }
 
   button {
-    min-height: 48px;
-    margin-top: 14px;
-    padding: 11px 16px;
+    min-height: 44px;
+    margin-top: 8px;
+    padding: 10px 15px;
     border: 0;
-    border-radius: 10px;
-    background: #087b58;
+    border-radius: 6px;
+    background: var(--forest);
     color: white;
     font: inherit;
     font-weight: 700;
@@ -181,8 +253,18 @@
     opacity: 0.6;
   }
 
+  button:hover:not(:disabled) {
+    filter: brightness(0.94);
+  }
+
+  button:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid rgb(40 90 68 / 20%);
+    outline-offset: 2px;
+  }
+
   .secondary-button {
-    background: #344b41;
+    background: var(--slate);
   }
 
   .text-button {
@@ -190,12 +272,12 @@
     margin-top: 18px;
     padding: 4px 0;
     background: transparent;
-    color: #087b58;
+    color: var(--forest);
     font-size: 14px;
   }
 
   .helper {
-    color: #5e6f67;
+    color: var(--muted);
     font-size: 14px;
     line-height: 1.7;
   }
@@ -203,7 +285,7 @@
   .trainer-tools {
     margin: 28px 0 12px;
     padding-top: 20px;
-    border-top: 1px solid #e1e9e4;
+    border-top: 1px solid var(--line);
   }
 
   .player-tools {
@@ -225,12 +307,13 @@
     display: grid;
     gap: 8px;
     padding: 16px;
-    border-radius: 12px;
-    background: #f2f5f3;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--canvas-soft);
   }
 
   .injury-stats span {
-    color: #5e6f67;
+    color: var(--muted);
     font-size: 13px;
   }
 
@@ -240,14 +323,17 @@
 
   .injury-list {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 12px;
     margin-top: 20px;
   }
 
   .injury-item {
-    padding: 16px;
-    border: 1px solid #e1e9e4;
-    border-radius: 12px;
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
   }
 
   .injury-item h4 {
@@ -257,7 +343,7 @@
 
   .injury-item p {
     margin: 4px 0;
-    color: #5e6f67;
+    color: var(--muted);
     font-size: 14px;
   }
 
@@ -272,25 +358,206 @@
     margin-top: 10px;
   }
 
-  .injury-detail {
+  .medical-record-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 8px 0 20px;
+  }
+
+  .medical-record-heading h2 {
+    margin: 0;
+  }
+
+  .medical-record-player {
+    margin: 0 0 4px;
+    color: var(--forest-dark);
+    font-size: 17px;
+    font-weight: 750;
+  }
+
+  .medical-record-meta {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .medical-status-badge {
+    flex: 0 0 auto;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--forest-soft);
+    color: var(--forest-dark);
+    font-size: 13px;
+    font-weight: 750;
+  }
+
+  .medical-summary {
     display: grid;
-    grid-template-columns: minmax(120px, 0.4fr) minmax(0, 1fr);
-    gap: 0;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 10px;
+    margin: 20px 0 28px;
+  }
+
+  .medical-fact {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface-alt);
+  }
+
+  .medical-fact span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .medical-fact strong {
+    overflow-wrap: anywhere;
+    color: var(--forest-dark);
+    font-size: 16px;
+  }
+
+  .medical-record-timeline {
+    margin: 24px 0 30px;
+  }
+
+  .medical-record-timeline h3,
+  .medical-record-section h3 {
+    margin: 0 0 14px;
+    font-size: 17px;
+  }
+
+  .medical-timeline {
+    margin: 0;
+    padding: 4px 0 0 8px;
+    list-style: none;
+  }
+
+  .medical-event {
+    position: relative;
+    margin-left: 8px;
+    padding: 0 0 22px 22px;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  .medical-event:last-child {
+    padding-bottom: 0;
+    border-left-color: transparent;
+  }
+
+  .medical-event::before {
+    position: absolute;
+    top: 3px;
+    left: -7px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--surface);
+    border-radius: 50%;
+    background: var(--forest);
+    box-shadow: 0 0 0 1px var(--forest);
+    content: "";
+  }
+
+  .medical-event time {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .medical-event h4 {
+    margin: 3px 0;
+    font-size: 15px;
+  }
+
+  .medical-event p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .medical-record-sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
     margin: 20px 0;
   }
 
-  .injury-detail dt,
-  .injury-detail dd {
-    margin: 0;
-    padding: 11px 8px;
-    border-bottom: 1px solid #e1e9e4;
-    overflow-wrap: anywhere;
-    line-height: 1.6;
+  .medical-record-section {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
   }
 
-  .injury-detail dt {
-    color: #5e6f67;
-    font-size: 13px;
+  .medical-record-section dl {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .medical-record-section dt {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+  }
+
+  .medical-record-section dd {
+    margin: -8px 0 0;
+    color: var(--ink);
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  #trainer-action-list .injury-item {
+    border-left: 3px solid var(--forest);
+  }
+
+  @media (max-width: 480px) {
+    .brand {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr);
+      gap: 8px 14px;
+    }
+
+    .brand-logo-frame {
+      grid-column: 1;
+      grid-row: 1;
+      width: 112px;
+      height: 46px;
+    }
+
+    .brand-copy {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .brand .account-role-badge {
+      grid-column: 2;
+      grid-row: 2;
+      justify-self: end;
+      max-width: 160px;
+      margin: 0;
+      padding: 6px 9px;
+    }
+
+    .medical-record-heading {
+      display: grid;
+      gap: 10px;
+    }
+
+    .medical-status-badge {
+      justify-self: start;
+    }
   }
 
   .trainer-tools h3 {
@@ -298,13 +565,160 @@
     font-size: 18px;
   }
 
+  .admin-section {
+    margin-top: 30px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+  }
+
+  .admin-section h3 {
+    margin: 0 0 16px;
+    font-size: 18px;
+  }
+
+  .admin-metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+    gap: 10px;
+  }
+
+  .admin-metric {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .admin-metric span,
+  .admin-metric strong {
+    display: block;
+  }
+
+  .admin-metric span {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .admin-metric strong {
+    margin-top: 7px;
+    color: var(--ink);
+    font-size: 25px;
+  }
+
+  .admin-metric[data-tone="attention"] {
+    border-top-color: var(--amber);
+  }
+
+  .admin-metric[data-tone="rehab"] {
+    border-top-color: var(--blue);
+  }
+
+  .admin-metric[data-tone="recovered"] {
+    border-top-color: var(--success);
+  }
+
+  .admin-metric[data-tone="rest"] {
+    border-top-color: var(--amber);
+  }
+
+  .admin-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+  }
+
+  .admin-charts > div {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .admin-charts h4,
+  #admin-account-form h4 {
+    margin: 0 0 8px;
+  }
+
+  .bar-chart {
+    display: grid;
+    gap: 8px;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: minmax(75px, 0.6fr) minmax(40px, 2fr) 32px;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .bar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bar-track {
+    height: 12px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--canvas-soft);
+  }
+
+  .bar-fill {
+    height: 100%;
+    min-width: 2px;
+    border-radius: inherit;
+    background: var(--forest);
+  }
+
+  .admin-player-meta {
+    font-size: 13px;
+  }
+
+  .admin-player-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .admin-player-actions button {
+    flex: 1 1 130px;
+    min-height: 42px;
+    margin-top: 10px;
+  }
+
+  .admin-search-form {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    align-items: end;
+    gap: 8px 12px;
+  }
+
+  .filter-field {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+  }
+
+  .filter-field label {
+    margin-top: 0;
+  }
+
+  .admin-search-form .form-actions {
+    grid-column: 1 / -1;
+  }
+
   .secret-output {
     margin-top: 16px;
     padding: 14px;
-    border: 1px solid #b9daca;
-    border-radius: 10px;
-    background: #f2faf5;
-    color: #174e39;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
+    background: var(--forest-soft);
+    color: var(--forest-dark);
     overflow-wrap: anywhere;
   }
 
@@ -313,7 +727,7 @@
     margin-top: 8px;
     padding: 10px;
     border-radius: 6px;
-    background: white;
+    background: var(--surface);
     font-size: 14px;
     user-select: all;
   }
@@ -321,13 +735,143 @@
   .notice {
     min-height: 24px;
     margin: 14px 4px 0;
-    color: #9c2c27;
+    color: var(--danger);
     font-size: 14px;
     line-height: 1.6;
   }
 
   .notice[data-kind="success"] {
-    color: #087b58;
+    color: var(--forest);
+  }
+
+  .trainer-injury-item {
+    border-left: 4px solid var(--line-strong);
+  }
+
+  .trainer-injury-item[data-tone="urgent"] {
+    border-left-color: var(--danger);
+  }
+
+  .trainer-injury-item[data-tone="care"] {
+    border-left-color: var(--amber);
+  }
+
+  .trainer-injury-item[data-tone="rehab"] {
+    border-left-color: var(--blue);
+  }
+
+  .trainer-injury-item[data-tone="recovered"] {
+    border-left-color: var(--success);
+  }
+
+  .injury-item-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .injury-item-heading h4 {
+    min-width: 0;
+    color: var(--ink);
+  }
+
+  .condition-badge {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--canvas-soft);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .condition-badge[data-tone="urgent"] {
+    border-color: var(--danger-line);
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .condition-badge[data-tone="care"] {
+    border-color: var(--amber-line);
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .condition-badge[data-tone="rehab"] {
+    border-color: var(--blue-line);
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+
+  .condition-badge[data-tone="improving"],
+  .condition-badge[data-tone="recovered"] {
+    border-color: var(--success-line);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  .injury-item-label {
+    margin: 3px 0 12px !important;
+    color: var(--forest-dark) !important;
+    font-size: 15px !important;
+    font-weight: 650;
+  }
+
+  .injury-item-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .injury-item-actions button {
+    width: 100%;
+  }
+
+  .medical-status-badge[data-tone="urgent"] {
+    border-color: var(--danger-line);
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .medical-status-badge[data-tone="care"] {
+    border-color: var(--amber-line);
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .medical-status-badge[data-tone="rehab"] {
+    border-color: var(--blue-line);
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+
+  .medical-status-badge[data-tone="improving"],
+  .medical-status-badge[data-tone="recovered"] {
+    border-color: var(--success-line);
+    background: var(--success-soft);
+    color: var(--success);
+  }
+
+  @media (max-width: 760px) {
+    .shell {
+      width: min(100% - 28px, 620px);
+      padding-top: 20px;
+    }
+
+    .admin-charts {
+      grid-template-columns: 1fr;
+    }
+
+    #trainer-injury-list,
+    #admin-search-results,
+    #admin-player-list {
+      grid-template-columns: 1fr;
+    }
   }
 
   [hidden] {

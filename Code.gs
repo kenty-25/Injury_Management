@@ -20,5 +20,5 @@ function isBootstrapSetupAvailable_() {
   if (!usersSheet) {
     throw new Error('Usersシートがありません。initializeDatabase_ を実行してください。');
   }
-  return usersSheet.getLastRow() <= 1;
+  return !hasActiveAdministrators_();
 }

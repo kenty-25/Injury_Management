@@ -8,14 +8,17 @@
     <? var bootstrapSetupAvailable = isBootstrapSetupAvailable_(); ?>
     <main class="shell">
       <header class="brand">
-        <div class="brand-mark" aria-hidden="true">IM</div>
-        <div>
+        <div class="brand-logo-frame">
+          <?!= include_('Logo'); ?>
+        </div>
+        <div class="brand-copy">
           <p class="eyebrow">TEAM HEALTH / 2026</p>
           <h1>選手コンディション管理</h1>
         </div>
+        <p id="account-summary" class="account-role-badge" hidden></p>
       </header>
       <section id="login-panel" class="auth-card" aria-labelledby="login-title">
-        <p class="eyebrow">SECURE SIGN IN</p>
+        <p class="eyebrow">チーム関係者専用</p>
         <h2 id="login-title">ログイン</h2>
         <form id="login-form">
           <label for="login-id">ログインID</label>
@@ -30,7 +33,7 @@
         <button id="show-forgot" class="text-button" type="button">パスワードを忘れた場合</button>
       </section>
       <section id="bootstrap-panel" class="auth-card" aria-labelledby="bootstrap-title" hidden>
-        <p class="eyebrow">ONE-TIME SETUP</p>
+        <p class="eyebrow">初期設定</p>
         <h2 id="bootstrap-title">初回管理者を作成</h2>
         <p class="helper">Apps Scriptエディタで発行した初期設定用トークンをお持ちの場合のみ操作してください。</p>
         <form id="bootstrap-form">
@@ -49,9 +52,9 @@
         <button id="hide-bootstrap" class="text-button" type="button">ログインに戻る</button>
       </section>
       <section id="forgot-panel" class="auth-card" aria-labelledby="forgot-title" hidden>
-        <p class="eyebrow">ACCOUNT RECOVERY</p>
+        <p class="eyebrow">パスワード再設定</p>
         <h2 id="forgot-title">パスワードを忘れた場合</h2>
-        <p class="helper">選手・スタッフは、本人確認のうえトレーナーに一時パスワードの発行を依頼してください。管理者がログインできない場合は、Apps Scriptプロジェクト所有者に復旧トークンの発行を依頼してください。</p>
+        <p class="helper">選手・スタッフは、本人確認のうえ管理者または監督に一時パスワードの発行を依頼してください。管理者がログインできない場合は、Apps Scriptプロジェクト所有者に復旧トークンの発行を依頼してください。</p>
         <form id="owner-recovery-form">
           <label for="owner-recovery-id">復旧する管理者ログインID</label>
           <input id="owner-recovery-id" name="userId" autocomplete="username"
@@ -64,7 +67,7 @@
         <button id="hide-forgot" class="text-button" type="button">ログインに戻る</button>
       </section>
       <section id="password-change-panel" class="auth-card" aria-labelledby="password-change-title" hidden>
-        <p class="eyebrow">PASSWORD UPDATE</p>
+        <p class="eyebrow">パスワード変更</p>
         <h2 id="password-change-title">パスワードを変更</h2>
         <p id="password-change-help" class="helper">一時パスワードでログインしたため、新しいパスワードを設定してください。</p>
         <form id="password-change-form">
@@ -83,7 +86,7 @@
         <button id="cancel-password-change" class="text-button" type="button" hidden>変更をやめる</button>
       </section>
       <section id="injury-editor-panel" class="auth-card" aria-labelledby="injury-editor-title" hidden>
-        <p class="eyebrow">INJURY RECORD</p>
+        <p class="eyebrow">怪我の登録</p>
         <h2 id="injury-editor-title">怪我を登録</h2>
         <form id="injury-form">
           <input name="injuryId" type="hidden">
@@ -197,9 +200,21 @@
         </form>
       </section>
       <section id="injury-detail-panel" class="auth-card" aria-labelledby="injury-detail-title" hidden>
-        <p class="eyebrow">INJURY HISTORY</p>
-        <h2 id="injury-detail-title"></h2>
-        <dl id="injury-detail-fields" class="injury-detail"></dl>
+        <p class="eyebrow">怪我カルテ</p>
+        <div class="medical-record-heading">
+          <div>
+            <p id="injury-detail-player" class="medical-record-player" hidden></p>
+            <h2 id="injury-detail-title"></h2>
+            <p id="injury-detail-meta" class="medical-record-meta"></p>
+          </div>
+          <span id="injury-current-status" class="medical-status-badge"></span>
+        </div>
+        <div id="injury-detail-summary" class="medical-summary" aria-label="怪我の概要"></div>
+        <section class="medical-record-timeline" aria-labelledby="injury-timeline-title">
+          <h3 id="injury-timeline-title">受傷からの経過</h3>
+          <ol id="injury-timeline" class="medical-timeline"></ol>
+        </section>
+        <div id="injury-detail-fields" class="medical-record-sections"></div>
         <section id="trainer-action-section" class="trainer-tools" hidden aria-labelledby="trainer-action-title">
           <h3 id="trainer-action-title">トレーナー対応履歴</h3>
           <div id="trainer-action-list" class="injury-list" aria-live="polite"></div>
@@ -260,9 +275,8 @@
         </div>
       </section>
       <section id="app-panel" class="auth-card" aria-labelledby="welcome-title" hidden>
-        <p class="eyebrow">AUTHENTICATED</p>
+        <p class="eyebrow">チーム管理</p>
         <h2 id="welcome-title"></h2>
-        <p id="account-summary" class="helper"></p>
         <section id="player-tools" class="player-tools" hidden aria-labelledby="injury-list-title">
           <h3 id="injury-list-title">2026年の怪我記録</h3>
           <div class="injury-stats">
@@ -274,19 +288,126 @@
         </section>
         <button id="show-password-change" class="text-button" type="button">自分のパスワードを変更</button>
         <section id="trainer-records" class="trainer-tools" hidden aria-labelledby="trainer-records-title">
-          <h3 id="trainer-records-title">選手の怪我・対応履歴</h3>
-          <p class="helper">怪我を選択すると詳細と対応履歴を確認できます。</p>
+          <h3 id="trainer-records-title">選手コンディション一覧</h3>
+          <p class="helper">対応が必要な記録を先に表示します。詳細から経過と対応履歴を確認できます。</p>
           <div id="trainer-injury-list" class="injury-list" aria-live="polite"></div>
+          <section id="admin-dashboard" class="admin-section" aria-labelledby="admin-dashboard-title">
+            <h3 id="admin-dashboard-title">チームの怪我状況</h3>
+            <div id="admin-metrics" class="admin-metrics" aria-live="polite"></div>
+            <div class="admin-charts">
+              <div><h4>月別怪我発生件数</h4><div id="monthly-chart" class="bar-chart"></div></div>
+              <div><h4>部位別</h4><div id="body-part-chart" class="bar-chart"></div></div>
+              <div><h4>怪我の種類別</h4><div id="injury-type-chart" class="bar-chart"></div></div>
+              <div><h4>現在の状態別</h4><div id="status-chart" class="bar-chart"></div></div>
+              <div><h4>選手別</h4><div id="player-chart" class="bar-chart"></div></div>
+            </div>
+          </section>
+          <section id="admin-player-management" class="admin-section" aria-labelledby="admin-player-title">
+            <h3 id="admin-player-title">選手・アカウント管理</h3>
+            <button id="new-admin-player" type="button">選手を追加</button>
+            <button id="open-staff-account" class="secondary-button" type="button" hidden>
+              役職アカウントを作成
+            </button>
+            <form id="admin-account-form" hidden>
+              <input name="playerId" type="hidden">
+              <h4 id="admin-account-title">選手アカウントを作成</h4>
+              <label for="admin-account-user-id">ログインID</label>
+              <input id="admin-account-user-id" name="userId" maxlength="64"
+                pattern="[A-Za-z0-9._-]{3,64}" required>
+              <div class="form-actions">
+                <button type="submit">アカウントを作成</button>
+                <button id="cancel-admin-account" class="secondary-button" type="button">キャンセル</button>
+              </div>
+            </form>
+            <div id="admin-account-secret" class="secret-output" aria-live="polite" hidden></div>
+            <div id="admin-player-list" class="injury-list" aria-live="polite"></div>
+          </section>
+          <section id="admin-injury-search" class="admin-section" aria-labelledby="admin-search-title">
+            <h3 id="admin-search-title">怪我記録の検索・CSV出力</h3>
+            <form id="admin-search-form" class="admin-search-form">
+              <div class="filter-field">
+                <label for="search-player">選手名</label>
+                <select id="search-player" name="playerId">
+                  <option value="">すべての選手</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label for="search-body-part">部位</label>
+                <select id="search-body-part" name="bodyPart">
+                  <option value="">すべて</option>
+                  <option>頭・首</option><option>肩</option><option>腕・肘・手</option>
+                  <option>胸・腹部</option><option>腰・背中</option><option>股関節</option>
+                  <option>太もも</option><option>膝</option><option>ふくらはぎ</option>
+                  <option>足首</option><option>足・足指</option><option>その他</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label for="search-injury-name">怪我の種類</label>
+                <input id="search-injury-name" name="injuryName" maxlength="100">
+              </div>
+              <div class="filter-field">
+                <label for="search-month">発生年月</label>
+                <input id="search-month" name="month" type="month" min="2026-01" max="2026-12">
+              </div>
+              <div class="filter-field">
+                <label for="search-status">現在の状態</label>
+                <select id="search-status" name="currentStatus">
+                  <option value="">すべて</option>
+                  <option>完治</option><option>ほぼ回復</option><option>改善傾向</option>
+                  <option>違和感が残っている</option><option>痛みが残っている</option>
+                  <option>治療中</option><option>リハビリ中</option><option>再発した</option>
+                  <option>その他</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label for="search-hospital">病院受診</label>
+                <select id="search-hospital" name="hospitalVisited">
+                  <option value="">すべて</option><option>はい</option><option>いいえ</option>
+                </select>
+              </div>
+              <div class="form-actions">
+                <button type="submit">検索</button>
+                <button id="export-admin-csv" class="secondary-button" type="button">CSVをダウンロード</button>
+              </div>
+            </form>
+            <p id="admin-search-count" class="helper" aria-live="polite"></p>
+            <div id="admin-search-results" class="injury-list" aria-live="polite"></div>
+          </section>
         </section>
         <section id="trainer-tools" class="trainer-tools" hidden aria-labelledby="reset-title">
           <h3 id="reset-title">アカウント復旧</h3>
-          <p class="helper">選手アカウントの復旧は専用画面から行います。</p>
+          <p class="helper">選手・スタッフアカウントの復旧は専用画面から行います。</p>
           <button id="open-account-recovery" type="button">アカウント復旧を開く</button>
         </section>
         <button id="logout-button" class="secondary-button" type="button">ログアウト</button>
       </section>
+      <section id="staff-account-panel" class="auth-card" aria-labelledby="staff-account-title" hidden>
+        <p class="eyebrow">アカウント管理</p>
+        <h2 id="staff-account-title">役職アカウントを作成</h2>
+        <p class="helper">コーチ・トレーナーは選手アカウントのみ作成できます。</p>
+        <form id="staff-account-form">
+          <label for="staff-account-role">役割</label>
+          <select id="staff-account-role" name="role" required>
+            <option value="manager">監督</option>
+            <option value="coach">コーチ</option>
+            <option value="trainer">トレーナー</option>
+            <option value="staff">スタッフ</option>
+            <option id="staff-account-admin-option" value="admin" hidden>管理者</option>
+          </select>
+          <label for="staff-account-display-name">表示名</label>
+          <input id="staff-account-display-name" name="displayName" maxlength="80" required>
+          <label for="staff-account-user-id">ログインID</label>
+          <input id="staff-account-user-id" name="userId" maxlength="64"
+            pattern="[A-Za-z0-9._-]{3,64}" required>
+          <div class="form-actions">
+            <button type="submit">アカウントを作成</button>
+            <button id="cancel-staff-account" class="secondary-button" type="button">管理画面へ戻る</button>
+          </div>
+        </form>
+        <div id="staff-account-secret" class="secret-output" aria-live="polite" hidden></div>
+      </section>
       <section id="account-recovery-panel" class="auth-card" aria-labelledby="account-recovery-title" hidden>
-        <p class="eyebrow">ACCOUNT RECOVERY</p>
+        <p class="eyebrow">アカウント復旧</p>
         <h2 id="account-recovery-title">アカウント復旧</h2>
         <p class="helper">本人確認後、対象のログインIDに一時パスワードを発行します。本人へ安全な別経路で伝えてください。</p>
         <form id="password-reset-form">
@@ -296,8 +417,34 @@
         </form>
         <div id="reset-result" class="secret-output" aria-live="polite" hidden></div>
         <div class="form-actions">
-          <button id="back-from-account-recovery" class="secondary-button" type="button">管理者画面へ戻る</button>
+          <button id="back-from-account-recovery" class="secondary-button" type="button">管理画面へ戻る</button>
         </div>
+      </section>
+      <section id="admin-player-edit-panel" class="auth-card" aria-labelledby="admin-player-editor-title" hidden>
+        <p class="eyebrow">選手管理</p>
+        <h2 id="admin-player-editor-title">選手を追加</h2>
+        <form id="admin-player-form">
+          <input name="expectedUpdatedAt" type="hidden">
+          <p class="helper">選手IDは保存時に自動採番され、登録後は変更できません。</p>
+          <label for="admin-player-name">選手名</label>
+          <input id="admin-player-name" name="playerName" maxlength="80" required>
+          <label for="admin-player-number">背番号</label>
+          <input id="admin-player-number" name="jerseyNumber" inputmode="numeric" maxlength="3">
+          <label for="admin-player-position">ポジション</label>
+          <select id="admin-player-position" name="position">
+            <option value="">選択してください</option>
+            <option>GK</option><option>DF</option><option>MF</option><option>FW</option>
+            <option>その他</option>
+          </select>
+          <div class="checkbox-row">
+            <input id="admin-player-active" name="active" type="checkbox" checked>
+            <label for="admin-player-active">選手情報を有効にする</label>
+          </div>
+          <div class="form-actions">
+            <button type="submit">選手情報を保存</button>
+            <button id="cancel-admin-player" class="secondary-button" type="button">管理画面へ戻る</button>
+          </div>
+        </form>
       </section>
       <p id="notice" class="notice" role="status" aria-live="polite"></p>
       <footer>医療・コンディション情報は、許可されたユーザーのみが利用できます。</footer>

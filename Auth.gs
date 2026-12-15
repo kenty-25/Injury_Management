@@ -7,6 +7,7 @@ const AUTH_SESSION_TTL_SECONDS_ = 14400;
 const AUTH_LOGIN_WINDOW_MS_ = 15 * 60 * 1000;
 const AUTH_MAX_LOGIN_FAILURES_ = 5;
 const AUTH_OWNER_RECOVERY_TTL_MS_ = 15 * 60 * 1000;
+const USER_ROLES_ = ['admin', 'manager', 'coach', 'trainer', 'staff', 'player'];
 
 function login(userId, password) {
   const normalizedId = normalizeUserId_(userId);
@@ -31,7 +32,8 @@ function login(userId, password) {
   const storedHash = user ? parsePasswordHash_(user.passwordHash) : new Uint8Array(32);
   const authenticated = user !== null &&
     user.active &&
-    (user.role === 'trainer' || (user.role === 'player' && user.playerId !== '')) &&
+    USER_ROLES_.indexOf(user.role) !== -1 &&
+    (user.role !== 'player' || user.playerId !== '') &&
     validPasswordLength &&
     constantTimeEqual_(candidateHash, storedHash);
 
@@ -80,8 +82,8 @@ function createBootstrapToken_() {
     if (properties.getProperty(AUTH_BOOTSTRAP_PROPERTY_)) {
       throw new Error('初期設定用トークンはすでに発行済みです。');
     }
-    if (hasAnyUsers_()) {
-      throw new Error('ユーザー登録済みのため、初期設定用トークンを発行できません。');
+    if (hasActiveAdministrators_()) {
+      throw new Error('有効な管理者が登録済みのため、初期設定用トークンを発行できません。');
     }
 
     ensureAuthSecrets_();
@@ -97,8 +99,8 @@ function resetBootstrapToken_() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    if (hasAnyUsers_()) {
-      throw new Error('ユーザー登録済みのため、初期設定用トークンはリセットできません。');
+    if (hasActiveAdministrators_()) {
+      throw new Error('有効な管理者が登録済みのため、初期設定用トークンはリセットできません。');
     }
     PropertiesService.getScriptProperties().deleteProperty(AUTH_BOOTSTRAP_PROPERTY_);
   } finally {
@@ -106,7 +108,7 @@ function resetBootstrapToken_() {
   }
 }
 
-function createInitialTrainer(bootstrapToken, userId, displayName, password) {
+function createInitialAdmin(bootstrapToken, userId, displayName, password) {
   const attemptKey = loginAttemptKey_('bootstrap');
   if (isLoginLocked_(attemptKey)) {
     return { ok: false, message: '初期設定用トークンが無効か、使用済みです。' };
@@ -142,7 +144,7 @@ function createInitialTrainer(bootstrapToken, userId, displayName, password) {
   lock.waitLock(30000);
   try {
     if (PropertiesService.getScriptProperties().getProperty(AUTH_BOOTSTRAP_PROPERTY_) !==
-        expectedDigest || hasAnyUsers_()) {
+        expectedDigest || hasActiveAdministrators_()) {
       return { ok: false, message: '初期設定はすでに完了しています。' };
     }
 
@@ -155,7 +157,7 @@ function createInitialTrainer(bootstrapToken, userId, displayName, password) {
       normalizedId,
       hash,
       bytesToBase64_(salt),
-      'trainer',
+      'admin',
       '',
       name,
       true,
@@ -170,7 +172,7 @@ function createInitialTrainer(bootstrapToken, userId, displayName, password) {
   }
 
   clearLoginFailures_(attemptKey);
-  logAccess_(normalizedId, 'bootstrap_trainer', '', 'success');
+  logAccess_(normalizedId, 'bootstrap_admin', '', 'success');
   return { ok: true, message: '初期管理者を作成しました。ログインしてください。' };
 }
 
@@ -203,7 +205,7 @@ function changePassword(token, currentPassword, newPassword) {
 }
 
 function resetUserPassword(token, targetUserId) {
-  const actor = requireTrainer_(token);
+  const actor = requireAdminManager_(token);
   const normalizedTargetId = normalizeUserId_(targetUserId);
   if (!/^[a-z0-9._-]{3,64}$/.test(normalizedTargetId) ||
       normalizedTargetId === normalizeUserId_(actor.userId)) {
@@ -214,8 +216,12 @@ function resetUserPassword(token, targetUserId) {
   if (!target || !target.active) {
     return { ok: false, message: '対象アカウントを確認してください。' };
   }
+  if (actor.role === 'manager' && target.role === 'admin') {
+    logAccess_(actor.userId, 'password_reset', target.userId, 'failure');
+    return { ok: false, message: '管理者アカウントの再設定は管理者またはプロジェクト所有者に依頼してください。' };
+  }
   logAccess_(actor.userId, 'password_reset', target.userId, 'initiated');
-  const temporaryPassword = newRandomToken_();
+  const temporaryPassword = newTemporaryPassword_();
   const updatedUser = savePassword_(target, temporaryPassword, true);
   clearLoginFailures_(loginAttemptKey_(normalizeUserId_(updatedUser.userId)));
   return {
@@ -239,7 +245,7 @@ function createOwnerAdminRecoveryToken_() {
       properties.deleteProperty(AUTH_OWNER_RECOVERY_PROPERTY_);
     }
 
-    if (getActiveTrainers_().length === 0) {
+    if (getActiveAdministrators_().length === 0) {
       throw new Error('有効な管理者アカウントがありません。');
     }
     const recoveryToken = newRandomToken_();
@@ -276,10 +282,10 @@ function recoverOwnerAdminPassword(recoveryToken, targetUserId) {
   const target = /^[a-z0-9._-]{3,64}$/.test(normalizedTargetId)
     ? findUserById_(normalizedTargetId)
     : null;
-  if (!target || !target.active || target.role !== 'trainer') {
+  if (!target || !target.active || target.role !== 'admin') {
     return { ok: false, message: '有効な管理者ログインIDを確認してください。' };
   }
-  const temporaryPassword = newRandomToken_();
+  const temporaryPassword = newTemporaryPassword_();
   const salt = randomBytes_(16);
   const passwordHash = derivePasswordHash_(temporaryPassword, salt);
   logAccess_('', 'owner_admin_password_reset', target.userId, 'initiated');
@@ -341,8 +347,22 @@ function getSessionUser_(token) {
   return user;
 }
 
+function requireManagementViewer_(token) {
+  return requireAuthenticatedUser_(token, [
+    'admin', 'manager', 'coach', 'trainer', 'staff'
+  ]);
+}
+
 function requireTrainer_(token) {
-  return requireAuthenticatedUser_(token, ['trainer']);
+  return requireAuthenticatedUser_(token, ['admin', 'manager', 'coach', 'trainer']);
+}
+
+function requireAdminManager_(token) {
+  return requireAuthenticatedUser_(token, ['admin', 'manager']);
+}
+
+function requirePlayerAccountCreator_(token) {
+  return requireAuthenticatedUser_(token, ['admin', 'manager', 'coach', 'trainer']);
 }
 
 function requirePlayer_(token) {
@@ -479,9 +499,139 @@ function findUserById_(normalizedId) {
   };
 }
 
-function hasAnyUsers_() {
+function hasActiveAdministrators_() {
   const sheet = getDatabaseSpreadsheet_().getSheetByName('Users');
-  return sheet.getLastRow() > 1;
+  const rows = sheet.getDataRange().getValues();
+  if (rows.length < 2) return false;
+  const columns = {};
+  rows[0].forEach(function (header, index) {
+    columns[header] = index;
+  });
+  if (columns.role === undefined || columns.active === undefined) {
+    throw new Error('Usersシートのrole列とactive列を確認してください。');
+  }
+  return rows.slice(1).some(function (row) {
+    return String(row[columns.role] || '') === 'admin' &&
+      isActiveValue_(row[columns.active]);
+  });
+}
+
+function migrateLegacyBootstrapTrainerToAdmin_() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let userId = '';
+  let result = 'success';
+  let migrated = false;
+  let message = '';
+  try {
+    const spreadsheet = getDatabaseSpreadsheet_();
+    const usersSheet = spreadsheet.getSheetByName('Users');
+    const logsSheet = spreadsheet.getSheetByName('AccessLogs');
+    if (!usersSheet || !logsSheet) {
+      throw new Error('UsersシートとAccessLogsシートを確認してください。');
+    }
+
+    const logRows = logsSheet.getDataRange().getValues();
+    if (logRows.length === 0) {
+      throw new Error('AccessLogsシートにヘッダーがありません。');
+    }
+    const logColumns = {};
+    logRows[0].forEach(function (header, index) {
+      logColumns[header] = index;
+    });
+    ['userId', 'action', 'result'].forEach(function (header) {
+      if (logColumns[header] === undefined) {
+        throw new Error('AccessLogsシートに必要な列がありません: ' + header);
+      }
+    });
+    const bootstrapRows = logRows.slice(1).filter(function (row) {
+      return String(row[logColumns.action] || '') === 'bootstrap_trainer' &&
+        String(row[logColumns.result] || '') === 'success';
+    });
+
+    const userRows = usersSheet.getDataRange().getValues();
+    if (userRows.length === 0) {
+      throw new Error('Usersシートにヘッダーがありません。');
+    }
+    const userColumns = {};
+    userRows[0].forEach(function (header, index) {
+      userColumns[header] = index;
+    });
+    ['userId', 'role', 'active', 'updatedAt', 'credentialVersion'].forEach(function (header) {
+      if (userColumns[header] === undefined) {
+        throw new Error('Usersシートに必要な列がありません: ' + header);
+      }
+    });
+
+    if (bootstrapRows.length === 0) {
+      const activeAdmins = userRows.slice(1).filter(function (row) {
+        return String(row[userColumns.role] || '') === 'admin' &&
+          isActiveValue_(row[userColumns.active]);
+      });
+      if (activeAdmins.length > 0) {
+        result = 'unchanged';
+        message = '有効な管理者がすでに存在します。';
+      } else {
+        throw new Error('旧初期トレーナーの成功記録がありません。アカウントを手動で確認してください。');
+      }
+    } else if (bootstrapRows.length !== 1) {
+      throw new Error('旧初期トレーナーの成功記録が複数あります。アカウントを手動で確認してください。');
+    } else {
+      userId = normalizeUserId_(bootstrapRows[0][logColumns.userId]);
+      if (!/^[a-z0-9._-]{3,64}$/.test(userId)) {
+        throw new Error('旧初期トレーナーのログインIDが不正です。');
+      }
+      const matchingRows = userRows.slice(1).map(function (row, index) {
+        return { row: row, rowNumber: index + 2 };
+      }).filter(function (item) {
+        return normalizeUserId_(item.row[userColumns.userId]) === userId;
+      });
+      if (matchingRows.length !== 1) {
+        throw new Error('旧初期トレーナーのアカウントを一意に特定できません。');
+      }
+
+      const target = matchingRows[0];
+      const currentRole = String(target.row[userColumns.role] || '');
+      if (currentRole === 'admin' && isActiveValue_(target.row[userColumns.active])) {
+        result = 'unchanged';
+        message = '対象アカウントはすでに管理者です。';
+      } else {
+        if (currentRole !== 'trainer' || !isActiveValue_(target.row[userColumns.active])) {
+          throw new Error('旧初期トレーナーの役割または有効状態が想定と異なります。');
+        }
+        const anotherActiveAdmin = userRows.slice(1).some(function (row, index) {
+          return index + 2 !== target.rowNumber &&
+            String(row[userColumns.role] || '') === 'admin' &&
+            isActiveValue_(row[userColumns.active]);
+        });
+        if (anotherActiveAdmin) {
+          throw new Error('別の有効な管理者が存在するため、自動昇格を中止しました。');
+        }
+
+        const credentialVersion = Number(target.row[userColumns.credentialVersion]);
+        if (!Number.isInteger(credentialVersion) || credentialVersion < 1) {
+          throw new Error('対象アカウントの認証バージョンが不正です。');
+        }
+        const updatedRow = target.row.slice();
+        updatedRow[userColumns.role] = 'admin';
+        updatedRow[userColumns.credentialVersion] = credentialVersion + 1;
+        updatedRow[userColumns.updatedAt] = new Date();
+        usersSheet.getRange(target.rowNumber, 1, 1, userRows[0].length).setValues([updatedRow]);
+        migrated = true;
+        message = '旧初期トレーナーを管理者へ移行しました。再ログインしてください。';
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  logAccess_(userId, 'legacy_bootstrap_trainer_promotion', userId, result);
+  return {
+    ok: true,
+    migrated: migrated,
+    userId: userId,
+    message: message || '移行対象の変更はありません。'
+  };
 }
 
 function publicUser_(user) {
@@ -566,7 +716,7 @@ function writePasswordChange_(user, passwordHash, salt, mustChangePassword) {
   return findUserById_(user.userId);
 }
 
-function getActiveTrainers_() {
+function getActiveAdministrators_() {
   const sheet = getDatabaseSpreadsheet_().getSheetByName('Users');
   const rows = sheet.getDataRange().getValues();
   if (rows.length < 2) {
@@ -578,7 +728,7 @@ function getActiveTrainers_() {
   });
   return rows.slice(1)
     .filter(function (row) {
-      return String(row[column.role] || '') === 'trainer' &&
+      return String(row[column.role] || '') === 'admin' &&
         isActiveValue_(row[column.active]);
     })
     .map(function (row) {
@@ -637,6 +787,21 @@ function randomBytes_(length) {
 function newRandomToken_() {
   return Utilities.getUuid().replace(/-/g, '') +
     Utilities.getUuid().replace(/-/g, '');
+}
+
+function newTemporaryPassword_() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  const maxByte = Math.floor(256 / alphabet.length) * alphabet.length;
+  let password = '';
+  while (password.length < 9) {
+    const bytes = randomBytes_(16);
+    for (let index = 0; index < bytes.length && password.length < 9; index++) {
+      if (bytes[index] < maxByte) {
+        password += alphabet.charAt(bytes[index] % alphabet.length);
+      }
+    }
+  }
+  return password;
 }
 
 function bytesToBase64_(bytes) {

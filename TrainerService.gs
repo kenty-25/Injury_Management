@@ -11,7 +11,7 @@ const TRAINER_ACTION_TEXT_LIMITS_ = {
 };
 
 function listTrainerInjuries(token) {
-  const user = requireTrainer_(token);
+  const user = requireManagementViewer_(token);
   const actions = readTrainerActionRows_().map(function (item) {
     return item.record;
   });
@@ -43,7 +43,7 @@ function listTrainerInjuries(token) {
 }
 
 function getTrainerInjury(token, injuryId) {
-  const user = requireTrainer_(token);
+  const user = requireManagementViewer_(token);
   if (typeof injuryId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(injuryId)) {
     return { ok: false, message: '怪我情報IDが不正です。' };
   }

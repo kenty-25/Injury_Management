@@ -113,11 +113,13 @@ function createInjuryContext() {
     if (!user || user.role !== 'player') throw new Error('invalid player session');
     return user;
   };
-  context.requireTrainer_ = token => {
+  const requireManagementUser = token => {
     const user = identities.get(token);
-    if (!user || user.role !== 'trainer') throw new Error('invalid trainer session');
+    if (!user || user.role === 'player') throw new Error('invalid trainer session');
     return user;
   };
+  context.requireManagementViewer_ = requireManagementUser;
+  context.requireTrainer_ = requireManagementUser;
   context.logAccess_ = (...entry) => accessLogRows.push(entry);
   context.getDatabaseSpreadsheet_ = () => spreadsheet;
   context.newRandomToken_ = () => (++idSequence).toString(16).padStart(64, '0');
